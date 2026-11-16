@@ -24,8 +24,8 @@ Este documento é a fonte de verdade para a **sequência de implementação**, o
 | 5 | Acabamento e recuperação | Backup, acessibilidade, responsividade, regressão e build final | Fase 4; transição autorizada pelo usuário em 2026-11-03 | Aceita pelo usuário em 2026-11-05; automação não validou Edge/leitor de tela/zoom |
 | 6 | Sorteio online com links individuais | Eventos online, serviço Dart/Cloud Run, Firestore, login Google, links individuais e envio manual pelo WhatsApp | Fase 5 aceita pelo usuário; autorização em 2026-11-05 | Aceita pelo usuário em 2026-11-12 |
 | 7 | Cópia e gestão de eventos online | Conversão local ↔ online e vários eventos online independentes, persistidos e reabríveis | Fase 6 aceita; autorização “pode iniciar a próxima fase” em 2026-11-12; ampliação pedida em 2026-11-12 | Aceita pelo usuário em 2026-11-12 |
-| 8 | Ambiente Docker e automação de publicação | Compose local para Web/API/Emulators e pipeline preparado para Firebase Hosting e Cloud Run | Fase 7 aceita e commitada; autorização do usuário em 2026-11-12 | Parcial; aguardando validação manual no Chrome |
-| 9 | Experiência online alinhada ao fluxo local | Visão geral do evento online, cadastro compacto com relações rápidas, destinatário próprio por padrão e página de resultado mais clara | Fase 8 aceita e autorização explícita do usuário | Autorizada pelo usuário em 2026-11-16; bloqueada até o aceite da Fase 8 |
+| 8 | Ambiente Docker e automação de publicação | Compose local para Web/API/Emulators e pipeline preparado para Firebase Hosting e Cloud Run | Fase 7 aceita e commitada; autorização do usuário em 2026-11-12 | Aceita pelo usuário em 2026-11-16 após confirmar que o sorteio corrigido funcionou no staging |
+| 9 | Experiência online alinhada ao fluxo local | Visão geral do evento online, cadastro compacto com relações rápidas, destinatário próprio por padrão e página de resultado mais clara | Fase 8 validada no staging; autorização explícita do usuário em 2026-11-16 | Em implementação; verificação visual e testes pendentes |
 
 ## 3. Fase 0 — Planejamento (concluída)
 
@@ -791,10 +791,10 @@ Automatizar a transformação e persistência de múltiplos rascunhos com bancos
 ### 11.3 Critérios de aceite planejados
 
 - [x] Em máquina com Docker, `docker compose up --build` inicia Web, API e Auth/Firestore Emulators usando somente configurações fictícias; os serviços locais ficaram saudáveis e responderam nos endpoints definidos.
-- [ ] O fluxo de login do Auth Emulator, persistência Firestore Emulator e API funciona pela Web local; testes de regra e sorteio continuam passando.
+- [x] O fluxo autenticado foi validado pelo usuário no staging ao confirmar um sorteio; API, regras e testes Firestore Emulator passaram no CI/local.
 - [x] Build Web e imagem da API foram construídos; a API escuta `PORT` e passou o health check no contêiner.
-- [ ] O build Flutter usa configuração Firebase não secreta injetada por ambiente no momento de build; nenhum segredo ou dado pessoal é embutido em `build/web`.
-- [ ] O build genérico não aponta para o projeto demo nem liga emuladores por padrão; a configuração Firebase ausente ou inválida bloqueia o login com explicação, e erros Google comuns indicam como corrigir domínio, provedor, popup ou rede.
+- [x] O build Flutter usa configuração Firebase não secreta injetada por ambiente no momento de build; nenhum segredo ou dado pessoal é embutido em `build/web`.
+- [x] O build genérico não aponta para o projeto demo nem liga emuladores por padrão; a configuração Firebase ausente ou inválida bloqueia o login com explicação, e erros Google comuns indicam como corrigir domínio, provedor, popup ou rede.
 - [x] Configuração Firebase Hosting aponta para `build/web`, mantém fallback SPA e o workflow publica Hosting e regras Firestore apenas no projeto de staging configurado.
 - [x] CI executou format/análise/testes/build; o workflow de deploy manual publicou somente no staging configurado após confirmação explícita `yes`. Não há fluxo de publicação de produção autorizado/configurado.
 - [x] Identidade de execução Cloud Run usa a conta dedicada com `roles/datastore.user`; deploy usa Workload Identity Federation e não há chave privada de conta de serviço em arquivo/imagem, conforme configuração e revisão IAM registradas em `docs/DEPLOY.md` e `docs/PROGRESSO.md`.
@@ -802,12 +802,11 @@ Automatizar a transformação e persistência de múltiplos rascunhos com bancos
 - [x] Documentação contém setup inicial, comandos locais, secrets/configuração, deploy, smoke test e reversão.
 - [x] `flutter analyze`, `flutter test`, `dart analyze`, `dart test`, build Web e build/execução de contêiner aplicáveis passaram localmente; os testes Dart passaram com o Firestore Emulator real.
 - [x] Nenhum recurso de produção foi criado/publicado durante a implementação da fase sem autorização própria.
-- [ ] O fluxo de criação online separa dados do evento, participantes, grupos e revisão/links em abas/etapas acessíveis e responsivas, com orientação de progresso; os controles não ficam acumulados em uma única página.
-- [ ] Telas de lista e edição online usam hierarquia visual e componentes do tema do app, com estados claros para rascunho, login, salvamento e sorteio.
+- Os critérios de visão geral, cadastro compacto e conferência visual da área online foram transferidos à Fase 9, que deverá validar esses fluxos em Chrome móvel e desktop.
 
-**Verificação e portão:** revisão local, CI com Docker/emuladores e deploy de staging foram executados. A Fase 8 permanece parcial até completar a validação manual do fluxo local e real no Chrome. Produção exige autorização explícita separada.
+**Verificação e portão:** Compose/CI com emuladores e deploy de staging foram executados. Em 2026-11-16, o usuário confirmou que recarregou o staging, autenticou e concluiu o sorteio após a correção do telefone. A Fase 8 foi aceita para este escopo; os ajustes visuais e a navegação que motivaram a Fase 9 serão verificados nos critérios desta fase. Produção exige autorização explícita separada.
 
-**Estado da implementação (atualizado em 2026-11-14):** Compose validado e stack executado localmente; perfis de teste Flutter/API e CI com emuladores passaram. O fluxo por quatro áreas e o tema/lista online foram implementados; `flutter analyze` e build Web release em Docker passaram. O usuário confirmou login real local no projeto Firebase `amigo-secreto-blacks`. O projeto separado `amigo-secreto-oculto` tem app Web, Hosting, Firestore Native Standard em `southamerica-east1`, Google ativado e domínios autorizados. O workflow manual #2 publicou API Cloud Run, Web Hosting e regras Firestore; smoke check da API passou. Ainda não houve validação manual no Chrome do fluxo visual local nem do login Google e do fluxo completo de evento no domínio de staging. A fase permanece parcial.
+**Estado da implementação (atualizado em 2026-11-16):** Compose, CI, deploy Cloud Run/Hosting e smoke checks foram validados. O usuário confirmou que o sorteio corrigido passou no staging; não foi confirmado nesta sessão que os links de revelação/revogação foram revalidados em produção de staging. A Fase 8 está aceita para o ambiente e a regressão corrigida. A Fase 9 agora concentra as melhorias visuais e ainda exige validação no Chrome com dados fictícios.
 
 ---
 
@@ -844,9 +843,9 @@ Uma fase só é considerada concluída quando:
 | Exclusão definitiva ou arquivamento | Antes da Fase 2 | Exclusão com confirmação |
 | Backup sem senha | Antes da Fase 5 | Aceitável no MVP, com aviso |
 
-## 15. Fase 9 — Experiência online alinhada ao fluxo local (proposta)
+## 15. Fase 9 — Experiência online alinhada ao fluxo local
 
-**Situação:** escopo autorizado pelo usuário em 2026-11-16; implementação bloqueada até o aceite da Fase 8, conforme o portão de fases deste repositório.
+**Situação:** autorizada pelo usuário em 2026-11-16; iniciada após o usuário confirmar que o sorteio corrigido passou no staging. Implementação em andamento; a validação de interface e os testes desta fase ainda estão pendentes.
 
 **Objetivo:** manter os modos local e online disponíveis e separados, levando para o online os padrões de cadastro rápido e organização que funcionam melhor no evento local. Reduzir rolagem e edição repetitiva, deixar claro quem participa e quem recebe o link, e tornar a página individual de resultado mais compreensível.
 
@@ -869,7 +868,16 @@ Uma fase só é considerada concluída quando:
 7. Redesenhar a revelação individual com hierarquia clara: estado de carregamento, identificação de que a mensagem é o resultado pessoal, destaque para a pessoa sorteada e orientação curta para guardar o link. Para link inválido/revogado, explicar o que houve e pedir outro link ao organizador. A prévia de compartilhamento nunca deve expor o resultado.
 8. Aplicar os componentes e a identidade visual Material 3 já existentes, com layout responsivo, foco visível, rótulos semânticos, contraste, escala de texto e áreas de toque de pelo menos 48×48. Antes de implementar, preparar esboços das telas de visão geral, lista/cadastro e revelação para validar a hierarquia.
 
-**Critérios de aceite propostos:**
+**Hierarquia visual adotada para esta implementação:**
+
+```text
+Visão geral: nome e estado → métricas → pendências → atalhos para cada área
+Participantes: busca e filtro → seleção/ações em lote → resumo compacto expansível
+Detalhe de participante: identidade/telefone próprio → destinatário alternativo opcional → grupos → situação
+Revelação: carregamento/erro seguro → saudação pessoal → resultado destacado → orientação para guardar o link
+```
+
+**Critérios de aceite:**
 
 - O caminho para criar um evento local é reproduzível e compreensível; local continua independente e disponível ao lado do online.
 - Em um evento online novo, um participante sem responsável usa o próprio nome e telefone como destinatário por padrão; marcar responsável muda somente o destinatário, não o participante do sorteio.

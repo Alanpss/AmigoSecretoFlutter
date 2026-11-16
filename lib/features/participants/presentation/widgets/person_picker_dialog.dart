@@ -12,6 +12,9 @@ enum PersonPickerMode {
 
   /// Escolher um responsável, que pode ou não participar.
   guardian,
+
+  /// Selecionar um destinatário alternativo em um rascunho online.
+  alternateRecipient,
 }
 
 /// Seletor pesquisável de pessoas do cadastro.
@@ -113,7 +116,9 @@ class _PersonPickerDialogState extends ConsumerState<PersonPickerDialog> {
   Widget build(BuildContext context) {
     final title = widget.mode == PersonPickerMode.reuse
         ? 'Reutilizar pessoa'
-        : 'Escolher responsável';
+        : widget.mode == PersonPickerMode.guardian
+        ? 'Escolher responsável'
+        : 'Escolher destinatário';
 
     return AlertDialog(
       title: Text(title),

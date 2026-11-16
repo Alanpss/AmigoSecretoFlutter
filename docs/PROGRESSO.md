@@ -1,16 +1,16 @@
 # Progresso
 
 **Última atualização:** 2026-11-16
-**Fase atual:** Fase 8 — Ambiente Docker, automação e experiência online **autorizada, em andamento**
+**Fase atual:** Fase 9 — Experiência online alinhada ao fluxo local **autorizada, em andamento**
 **Fase anterior:** Fase 7 — Cópia e gestão de eventos online **aceita pelo usuário em 2026-11-12; commit `b5b9b68`**
-**Implementação:** Fases 1–7 aceitas; correção de telefone publicada em staging; validação manual do fluxo online pendente
+**Implementação:** Fases 1–8 aceitas; usuário confirmou que o sorteio online corrigido passou no staging; melhorias da Fase 9 parcialmente implementadas, aguardando verificação
 **Instalações realizadas:** Flutter 3.47.9 stable no escopo do usuário
 
 Este documento é a fonte de verdade para o **estado real do trabalho** e para o ponto exato de retomada. Em caso de divergência com outros documentos, vale o que está registrado aqui; o conflito deve ser resolvido antes de continuar.
 
 ## 1. Situação em uma frase
 
-As Fases 1 a 7 foram aceitas pelo usuário, com limitações de verificação registradas. A Fase 7 foi concluída após implementar cópias entre modos, gestão de vários eventos online e validar os fluxos pendentes manualmente no Chrome.
+As Fases 1 a 8 foram aceitas pelo usuário, com limitações de verificação registradas. Em 2026-11-16, o usuário confirmou no staging que a correção do sorteio passou; isso liberou o início da Fase 9, cuja implementação e validação ainda estão em andamento.
 
 ## 2. Situação por fase
 
@@ -24,11 +24,12 @@ As Fases 1 a 7 foram aceitas pelo usuário, com limitações de verificação re
 | 5 — Acabamento e backup | Aceita pelo usuário em 2026-11-05 | O usuário confirmou “tudo certo” e autorizou a próxima fase após abrir a versão release no Chrome. Testes automatizados, análise, formatação e build aprovados. A automação não validou Edge/leitor de tela/zoom manual | Nenhuma; limitações de verificação registradas |
 | 6 — Sorteio online e links individuais | Aceita pelo usuário em 2026-11-12 | Testes automatizados Emulator/Flutter passaram; usuário confirmou no Chrome grupos/restrições, repetição, invalidação de links antigos, token inválido e sorteio impossível | Nenhuma; deploy e projeto real seguem sem autorização |
 | 7 — Cópia e gestão de eventos online | Aceita pelo usuário em 2026-11-12 | Testes automatizados e validações manuais Chrome confirmadas pelo usuário, incluindo múltiplos eventos, cópias, saída, cancelamento e exclusão com invalidação de links | Nenhuma |
-| 8 — Ambiente Docker, automação e experiência online | Autorizada em 2026-11-12; parcial/em andamento | Compose e CI passaram; a correção do telefone foi commitada em `32e1be4` e publicada no staging pelo workflow #3; API e Hosting responderam nos smoke checks; seções 41–66 | O usuário deve recarregar o site, entrar na conta Google e repetir o sorteio; depois validar persistência, link individual e revogação |
+| 8 — Ambiente Docker e automação de publicação | Aceita pelo usuário em 2026-11-16 | Compose/CI e deploy de staging passaram; usuário confirmou que o sorteio após a correção de telefone funcionou; seções 41–66 e 69 | Nenhuma; detalhes de experiência de tela foram transferidos à Fase 9 |
+| 9 — Experiência online alinhada ao fluxo local | Autorizada em 2026-11-16; em andamento | Visão geral, destinatário próprio por padrão, lista compacta, busca/filtros/ações em lote, seleção rápida de contato/grupo e revelação melhorada implementados; seção 69 | Revisar build/análise; depois validar no Chrome com dados fictícios, executar testes da fase e fechar os critérios restantes |
 
 ## 3. Ponto exato de retomada
 
-Fases 6 e 7 aceitas em 2026-11-12 após confirmações do usuário sobre os cenários manuais pendentes no Chrome. A Fase 7 foi commitada em `b5b9b68`. O usuário autorizou iniciar a Fase 8 após esse commit. Os projetos Firebase `amigo-secreto-blacks` (login real validado localmente) e `amigo-secreto-oculto` (staging, Hosting, Firestore e Google Auth configurados) foram criados pelo usuário. O usuário relata APIs necessárias habilitadas, plano Blaze ativo, repositório Artifact Registry criado em `southamerica-east1`, concessão das permissões de Artifact Registry Writer no repositório e Service Account User na conta runtime, além dos cinco papéis de projeto do deployer. Capturas confirmam o pool `github-actions`, provedor OIDC com ID `github-actions`, mapeamentos e condição corretos; o usuário informou que vinculou o pool à conta `github-staging-deployer`, limitada ao repository ID. O Environment `staging` tem as 13 variáveis requeridas e a branch `main`; o usuário confirmou que os valores estão corretos. O workflow #2 concluiu o primeiro deploy completo em 2026-11-14. Depois, a rejeição HTTP 400 foi atribuída a um telefone formatado enviado sem normalização; a correção está no commit `32e1be4` e foi publicada pelo workflow #3. Required reviewers está desmarcado. Não foi enviada mensagem real nem acionado sorteio pelo agente. Em 2026-11-16, o usuário autorizou as melhorias planejadas para a Fase 9; a implementação aguarda o aceite da Fase 8, que ainda requer validação manual da versão corrigida no staging.
+Fases 6 e 7 foram aceitas em 2026-11-12; a Fase 7 foi commitada em `b5b9b68`. Os projetos Firebase `amigo-secreto-blacks` (login real validado localmente) e `amigo-secreto-oculto` (staging, Hosting, Firestore e Google Auth configurados) foram criados pelo usuário. O usuário relata APIs necessárias habilitadas, plano Blaze ativo, repositório Artifact Registry criado em `southamerica-east1`, concessão das permissões de Artifact Registry Writer no repositório e Service Account User na conta runtime, além dos papéis do deployer e vínculo WIF limitado ao repository ID. O Environment `staging` tem as variáveis requeridas e a branch `main`; o usuário confirmou os valores. Os workflows #2 e #3 publicaram Hosting, regras e API no Cloud Run. O usuário confirmou em 2026-11-16 que, após recarregar e testar, o sorteio online passou. A Fase 8 foi aceita; a Fase 9 foi iniciada. Nenhuma mensagem real foi enviada pelo agente.
 
 ## 4. Escopo entregue na Fase 1
 
@@ -784,6 +785,8 @@ Por solicitação do usuário, abri o app no Chrome. O organizador está autenti
 
 ## 67. Proposta de melhoria da experiência online — 2026-11-16
 
+O status de bloqueio descrito nesta seção refletia a situação antes da confirmação de staging do usuário; consulte a seção 69 para o estado atual.
+
 O usuário pediu para manter os modos local e online, mas aproximar o online da tela local de participante mostrada na imagem: relações rápidas sem perder o formulário, destinatário próprio por padrão com responsável opcional, lista compacta e visão geral do evento. Também pediu uma página individual de resultado mais clara e informou que não consegue criar evento local “através do online”. A intenção exata desse último caminho deverá ser reproduzida/confirmada; a proposta não pressupõe conversão automática nem remoção do modo local.
 
 A leitura dos fluxos existentes mostra que o cadastro local já oferece seleção/criação rápida de responsável e de grupo. No online, participantes são cartões altos com destinatário e telefone em campos separados; o workspace tem quatro abas, mas não há visão geral dentro do evento. A página de revelação atualmente exibe apenas um título, mensagem e ícone.
@@ -794,8 +797,30 @@ As mudanças foram registradas como **Fase 9 autorizada, mas bloqueada pelo acei
 
 ## 68. Autorização da Fase 9 e impedimento de sequência — 2026-11-16
 
+Este registro descreve a situação antes da resposta do usuário e foi superado pela seção 69: o usuário confirmou que o teste do sorteio em staging passou, liberando o início da Fase 9.
+
 O usuário autorizou implementar as melhorias planejadas para a experiência online. A autorização está registrada na tabela e na seção 15 de `docs/PLANO_IMPLEMENTACAO.md`. Ainda não houve alteração de código.
 
 A Fase 8 permanece parcial: após o deploy #3 da correção de telefone, falta o usuário recarregar o staging, entrar com a conta Google e confirmar o resultado da tentativa de sorteio. A sessão do Chrome observada pelo agente mostrava uma lista vazia, então não foi possível validar a conta/evento nem acionar um sorteio seguro. Pelo portão definido no `AGENTS.md`, a Fase 9 não pode começar até a Fase 8 ser aceita, salvo orientação explícita do usuário para dispensar essa sequência.
 
-**Próxima ação:** o usuário deve abrir `https://amigo-secreto-oculto.web.app/`, atualizar com `Ctrl+F5`, entrar com a mesma conta Google e repetir a validação pendente. Depois de confirmar o resultado, iniciar a Fase 9 autorizada. Não criar evento real, alterar dados ou sortear em nome do usuário.
+**Próxima ação naquela etapa:** o usuário deveria abrir `https://amigo-secreto-oculto.web.app/`, atualizar com `Ctrl+F5`, entrar com a mesma conta Google e repetir a validação pendente. Essa ação foi concluída, conforme a seção 69.
+
+## 69. Implementação inicial da Fase 9 — 2026-11-16
+
+Depois do registro anterior, o usuário confirmou que recarregou o staging, refez o teste do sorteio e ele passou. Isso encerra o bloqueio do hotfix de telefone da Fase 8. Em seguida, iniciou-se a Fase 9 autorizada.
+
+**Implementado nesta etapa:**
+
+- A lista online oferece ações separadas para criar evento online e local.
+- O workspace agora inclui uma visão geral com estado, contagens, pendências e atalhos; nenhuma área do organizador mostra pares.
+- Participantes aparecem em cartões expansíveis, com busca, filtro ativo/inativo, seleção e ações em lote de ativação e associação/remoção de grupo, com confirmação.
+- O próprio participante e seu telefone são o destinatário padrão. Contato alternativo é opcional; seleção copia um contato local para o rascunho, enquanto o cadastro rápido online permanece somente naquele rascunho e não altera o cadastro compartilhado.
+- É possível criar grupo a partir do detalhe do participante e incluí-lo nele sem perder os campos atuais. A lista de grupos mantém edição de membros e restrições.
+- Rascunhos antigos continuam compatíveis; novos salvamentos mantêm os campos resolvidos legados para builds anteriores. A cópia online → local preserva telefone próprio e destinatário alternativo.
+- A página individual de resultado agora distingue carregamento, sucesso, link inválido/revogado e falha temporária com nova tentativa.
+
+**Verificação executada:** `dart format` nos oito arquivos Dart alterados concluiu sem alterações pendentes após a formatação; `flutter analyze` passou sem issues; `git diff --check` passou sem erros (somente avisos de normalização LF/CRLF do Git no Windows); o build final `flutter build web --release` concluiu com sucesso (111,2 s, com os avisos informativos de dry-run Wasm e tree-shaking). Nenhum teste automatizado foi executado nesta etapa. O roteiro manual está em `docs/TESTES.md`, seção “Validação manual — Fase 9”.
+
+**Estado e limites:** Fase 9 está parcialmente implementada; ainda faltam o resultado final do build, validação visual/interativa no Chrome, testes automatizados da fase e revisão dos critérios em viewport móvel/desktop. Nenhum deploy, sorteio em dados do usuário ou envio WhatsApp foi feito nesta etapa.
+
+**Próxima ação:** concluir o build local e validar os cenários fictícios da seção “Validação manual — Fase 9” em `docs/TESTES.md`. A publicação em staging exige autorização específica para esta versão.

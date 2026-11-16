@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 class OnlineEventWorkspace extends StatelessWidget {
   const OnlineEventWorkspace({
     super.key,
+    required this.overviewTab,
     required this.eventTab,
     required this.participantsTab,
     required this.groupsTab,
     required this.reviewTab,
   });
 
+  final Widget overviewTab;
   final Widget eventTab;
   final Widget participantsTab;
   final Widget groupsTab;
@@ -27,6 +29,7 @@ class OnlineEventWorkspace extends StatelessWidget {
             isScrollable: compact,
             labelPadding: const EdgeInsets.symmetric(horizontal: 18),
             tabs: const [
+              Tab(icon: Icon(Icons.dashboard_outlined), text: 'Visão geral'),
               Tab(icon: Icon(Icons.event_outlined), text: 'Evento'),
               Tab(icon: Icon(Icons.people_outline), text: 'Participantes'),
               Tab(icon: Icon(Icons.groups_outlined), text: 'Grupos'),
@@ -40,7 +43,13 @@ class OnlineEventWorkspace extends StatelessWidget {
         const Divider(height: 1),
         Expanded(
           child: TabBarView(
-            children: [eventTab, participantsTab, groupsTab, reviewTab],
+            children: [
+              overviewTab,
+              eventTab,
+              participantsTab,
+              groupsTab,
+              reviewTab,
+            ],
           ),
         ),
       ],

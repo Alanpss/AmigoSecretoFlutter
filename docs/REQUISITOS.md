@@ -159,6 +159,12 @@ Convenções: **DEVE** é obrigatório; **NÃO DEVE** é proibido; **PODE** é o
 - **RF-ONL-10:** interface informa que qualquer pessoa que obtiver um link pode abrir aquele resultado.
 - **RF-ONL-11:** o rascunho do formulário online DEVE ser restaurado no mesmo dispositivo/origem após reabrir a tela; rascunhos e links bearer ficam fora do backup local e não são sincronizados entre dispositivos.
 - **RF-ONL-12:** login Google online DEVE usar somente a configuração Firebase do build, manter emuladores desligados por padrão e explicar erros de configuração/domínio/provedor sem expor dados pessoais ou credenciais.
+- **RF-ONL-13:** a tela de eventos online DEVE oferecer acesso explícito à criação local, sem converter ou misturar eventos.
+- **RF-ONL-14:** cada formulário online DEVE considerar o próprio participante como destinatário padrão e seu telefone como contato padrão; um contato alternativo só é usado após escolha explícita.
+- **RF-ONL-15:** criar um contato alternativo no formulário online DEVE mantê-lo no rascunho daquele evento; não deve gravá-lo no cadastro local compartilhado. Dados só são enviados ao servidor quando o organizador confirma o sorteio.
+- **RF-ONL-16:** a tela de participantes online DEVE permitir busca por nome, filtros de ativos/inativos, expansão sob demanda e seleção em lote; ações em lote DEVEM identificar quantidade e destino antes de aplicar.
+- **RF-ONL-17:** a visão geral do evento online DEVE apresentar contagens, situação, pendências e atalhos, sem exibir participantes sorteados entre si.
+- **RF-ONL-18:** a página de revelação DEVE distinguir carregamento, resultado válido, link inválido/revogado e falha temporária; falha temporária deve oferecer nova tentativa e nenhum estado pode mostrar resultado parcial.
 
 ## 3. Regras de negócio detalhadas
 

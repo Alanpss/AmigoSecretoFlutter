@@ -205,16 +205,31 @@ class _OnlineDrawEventsPageState extends ConsumerState<OnlineDrawEventsPage> {
                               ),
                         ),
                         const SizedBox(height: 18),
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: Theme.of(context)
-                                .colorScheme
-                                .primary,
-                          ),
-                          onPressed: () => context.push('/online/new'),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Criar evento online'),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .primary,
+                              ),
+                              onPressed: () => context.push('/online/new'),
+                              icon: const Icon(Icons.add),
+                              label: const Text('Criar evento online'),
+                            ),
+                            OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                side: const BorderSide(color: Colors.white70),
+                              ),
+                              onPressed: () => context.go('/events/new'),
+                              icon: const Icon(Icons.devices_outlined),
+                              label: const Text('Criar evento local'),
+                            ),
+                          ],
                         ),
                       ],
                     ),

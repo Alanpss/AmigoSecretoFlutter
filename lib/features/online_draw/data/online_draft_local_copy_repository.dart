@@ -37,6 +37,9 @@ class OnlineDraftLocalCopyRepository {
             value['name'],
             value['recipientName'],
             value['recipientPhoneE164'],
+            value['participantPhoneE164'],
+            value['alternateRecipientName'],
+            value['alternateRecipientPhoneE164'],
           ].any((field) => (field as String? ?? '').trim().isNotEmpty);
         })
         .toList(growable: false);
@@ -83,9 +86,14 @@ class OnlineDraftLocalCopyRepository {
       final participantError = validatePersonName(participantName);
       if (participantError != null) throw FormatException(participantError);
       final participantId = _newId();
-      final selfPhone = _contactMatchesSelf(row, participantName)
-          ? _optionalPhone(row['recipientPhoneE164'] as String?)
-          : null;
+      final usesAlternateRecipient =
+          row['usesAlternateRecipient'] as bool? ??
+          !_contactMatchesSelf(row, participantName);
+      final legacyPhone = row['recipientPhoneE164'] as String?;
+      final participantPhone =
+          row['participantPhoneE164'] as String? ??
+          (usesAlternateRecipient ? null : legacyPhone);
+      final selfPhone = _optionalPhone(participantPhone);
       final person = _newPerson(
         name: participantName,
         phone: selfPhone,
@@ -102,11 +110,19 @@ class OnlineDraftLocalCopyRepository {
 
       String? guardianId;
       final recipientName = normalizePersonText(
-        row['recipientName'] as String? ?? '',
+        usesAlternateRecipient
+            ? row['alternateRecipientName'] as String? ??
+                  row['recipientName'] as String? ??
+                  ''
+            : participantName,
       );
       if (recipientName.isNotEmpty &&
           recipientName.toLowerCase() != participantName.toLowerCase()) {
-        final phone = _optionalPhone(row['recipientPhoneE164'] as String?);
+        final phone = _optionalPhone(
+          usesAlternateRecipient
+              ? row['alternateRecipientPhoneE164'] as String? ?? legacyPhone
+              : participantPhone,
+        );
         final key = '${recipientName.toLowerCase()}|${phone ?? ''}';
         final guardian = personByContact.putIfAbsent(
           key,
