@@ -25,7 +25,7 @@ As Fases 1 a 8 foram aceitas pelo usuário, com limitações de verificação re
 | 6 — Sorteio online e links individuais | Aceita pelo usuário em 2026-11-12 | Testes automatizados Emulator/Flutter passaram; usuário confirmou no Chrome grupos/restrições, repetição, invalidação de links antigos, token inválido e sorteio impossível | Nenhuma; deploy e projeto real seguem sem autorização |
 | 7 — Cópia e gestão de eventos online | Aceita pelo usuário em 2026-11-12 | Testes automatizados e validações manuais Chrome confirmadas pelo usuário, incluindo múltiplos eventos, cópias, saída, cancelamento e exclusão com invalidação de links | Nenhuma |
 | 8 — Ambiente Docker e automação de publicação | Aceita pelo usuário em 2026-11-16 | Compose/CI e deploy de staging passaram; usuário confirmou que o sorteio após a correção de telefone funcionou; seções 41–66 e 69 | Nenhuma; detalhes de experiência de tela foram transferidos à Fase 9 |
-| 9 — Experiência online alinhada ao fluxo local | Autorizada em 2026-11-16; em andamento | Visão geral, destinatário próprio por padrão, lista compacta, busca/filtros/ações em lote, seleção rápida de contato/grupo e revelação melhorada implementados; seção 69 | Revisar build/análise; depois validar no Chrome com dados fictícios, executar testes da fase e fechar os critérios restantes |
+| 9 — Experiência online alinhada ao fluxo local | Autorizada em 2026-11-16; em andamento | Visão geral, destinatário próprio por padrão, lista compacta, busca/filtros/ações em lote, seleção rápida de contato/grupo e revelação melhorada implementados; seção 69 | Validar no Chrome com dados fictícios, executar os testes da fase e fechar os critérios restantes |
 
 ## 3. Ponto exato de retomada
 
@@ -823,4 +823,4 @@ Depois do registro anterior, o usuário confirmou que recarregou o staging, refe
 
 **Estado e limites:** Fase 9 está parcialmente implementada; ainda faltam o resultado final do build, validação visual/interativa no Chrome, testes automatizados da fase e revisão dos critérios em viewport móvel/desktop. Nenhum deploy, sorteio em dados do usuário ou envio WhatsApp foi feito nesta etapa.
 
-**Próxima ação:** concluir o build local e validar os cenários fictícios da seção “Validação manual — Fase 9” em `docs/TESTES.md`. A publicação em staging exige autorização específica para esta versão.
+**Próxima ação:** validar os cenários fictícios da seção “Validação manual — Fase 9” em `docs/TESTES.md` e executar os testes da fase. A publicação em staging exige autorização específica para esta versão.
