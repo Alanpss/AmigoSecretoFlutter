@@ -834,3 +834,13 @@ O usuário relatou que os quatro atalhos da visão geral (“Dados do evento”,
 **Verificação executada:** `dart format lib/features/online_draw/presentation/online_draw_page.dart` concluiu sem alterações pendentes; `flutter analyze` terminou sem issues; `flutter build web --release` concluiu com sucesso (78,2 s; avisos informativos de dry-run Wasm e tree-shaking); `git diff --check` passou. Nenhum teste automatizado foi executado nesta correção. A compilação foi local; não houve deploy.
 
 **Estado e próxima ação:** a Fase 9 continua parcial até a conferência visual/interativa no Chrome. Usando evento e dados fictícios, clicar nos quatro atalhos a partir da visão geral e expandir cartões de participante e grupo, conferindo navegação, rótulos sem corte e campos proporcionais em desktop e celular. A publicação em staging requer autorização específica para esta versão.
+
+## 71. Limite de altura dos campos expandidos — 2026-11-16
+
+Após a correção anterior, o usuário enviou uma captura em que a área de edição do nome ainda aparecia como um bloco muito alto. A correção anterior limitava a largura, mas não a altura máxima do campo.
+
+**Correção:** os campos de nome do participante e do grupo agora têm altura máxima de 88 px, além de largura máxima de 640 px, `maxLines: 1` e `expands: false`. Os demais campos do formulário não foram alterados.
+
+**Verificação executada:** `dart format lib/features/online_draw/presentation/online_draw_page.dart` formatou o arquivo; `flutter analyze` passou sem issues; `flutter build web --release` concluiu com sucesso em 72,2 s (avisos informativos de dry-run Wasm e tree-shaking); `git diff --check` passou. Nenhum teste automatizado ou conferência visual no navegador foi executado. Nenhum deploy foi feito.
+
+**Próxima ação:** reconstruir/atualizar o app local e conferir no Chrome os campos de nome de participante e grupo com dados fictícios. Se a área continuar alta, capturar o cartão inteiro para diagnosticar os outros campos e seus limites. A Fase 9 permanece parcial; deploy em staging requer autorização específica.

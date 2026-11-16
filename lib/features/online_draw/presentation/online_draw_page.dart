@@ -1709,11 +1709,15 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
+                  constraints: const BoxConstraints(
+                    maxWidth: 640,
+                    maxHeight: 88,
+                  ),
                   child: TextField(
                     controller: group.name,
                     enabled: _draftReady,
                     maxLines: 1,
+                    expands: false,
                     textCapitalization: TextCapitalization.sentences,
                     decoration: const InputDecoration(
                       labelText: 'Nome do grupo',
@@ -2331,11 +2335,12 @@ class _OnlineParticipantCard extends StatelessWidget {
         Align(
           alignment: Alignment.centerLeft,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
+            constraints: const BoxConstraints(maxWidth: 640, maxHeight: 88),
             child: TextField(
               controller: row.name,
               enabled: enabled,
               maxLines: 1,
+              expands: false,
               textCapitalization: TextCapitalization.words,
               maxLength: 120,
               decoration: const InputDecoration(
