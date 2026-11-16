@@ -1154,7 +1154,7 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
                 child: user == null
                     ? _buildSignInPanel(context)
                     : OnlineEventWorkspace(
-                        overviewTab: _buildOverviewTab(context),
+                        overviewTab: _buildOverviewTab(tabContext),
                         eventTab: _buildEventTab(context),
                         participantsTab: _buildParticipantsTab(context),
                         groupsTab: _buildGroupsTab(context),
@@ -1704,13 +1704,27 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
               '${group.type.label} · ${group.participantIds.length} pessoas · '
               '${group.restrictionEnabled ? 'restrição ativa' : 'sem restrição'}',
             ),
-            childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            childrenPadding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
             children: [
-              TextField(
-                controller: group.name,
-                enabled: _draftReady,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(labelText: 'Nome do grupo'),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: TextField(
+                    controller: group.name,
+                    enabled: _draftReady,
+                    maxLines: 1,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Nome do grupo',
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<GroupType>(
@@ -2312,16 +2326,29 @@ class _OnlineParticipantCard extends StatelessWidget {
         value: row.isActive,
         onChanged: enabled ? onActiveChanged : null,
       ),
-      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       children: [
-        TextField(
-          controller: row.name,
-          enabled: enabled,
-          textCapitalization: TextCapitalization.words,
-          maxLength: 120,
-          decoration: const InputDecoration(
-            labelText: 'Nome do participante',
-            prefixIcon: Icon(Icons.person_outline),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: TextField(
+              controller: row.name,
+              enabled: enabled,
+              maxLines: 1,
+              textCapitalization: TextCapitalization.words,
+              maxLength: 120,
+              decoration: const InputDecoration(
+                labelText: 'Nome do participante',
+                prefixIcon: Icon(Icons.person_outline),
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                counterText: '',
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 8),

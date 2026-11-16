@@ -824,3 +824,13 @@ Depois do registro anterior, o usuário confirmou que recarregou o staging, refe
 **Estado e limites:** Fase 9 está parcialmente implementada; ainda faltam o resultado final do build, validação visual/interativa no Chrome, testes automatizados da fase e revisão dos critérios em viewport móvel/desktop. Nenhum deploy, sorteio em dados do usuário ou envio WhatsApp foi feito nesta etapa.
 
 **Próxima ação:** validar os cenários fictícios da seção “Validação manual — Fase 9” em `docs/TESTES.md` e executar os testes da fase. A publicação em staging exige autorização específica para esta versão.
+
+## 70. Correção dos atalhos da visão geral e campos expandidos — 2026-11-16
+
+O usuário relatou que os quatro atalhos da visão geral (“Dados do evento”, “Participantes”, “Grupos” e “Ver links”) não navegavam e que os campos de nome de participante e grupo ficavam altos/largos demais ou cortavam o rótulo ao expandir os cartões.
+
+**Correções:** a visão geral agora recebe o `BuildContext` descendente do `DefaultTabController`, permitindo que os atalhos selecionem a aba correta. Os formulários expandidos ganharam espaço acima dos campos; os campos de nome foram limitados a uma linha, com largura máxima de 640 px e espaçamento interno mais compacto. O contador de caracteres do nome do participante foi ocultado para reduzir ruído visual.
+
+**Verificação executada:** `dart format lib/features/online_draw/presentation/online_draw_page.dart` concluiu sem alterações pendentes; `flutter analyze` terminou sem issues; `flutter build web --release` concluiu com sucesso (78,2 s; avisos informativos de dry-run Wasm e tree-shaking); `git diff --check` passou. Nenhum teste automatizado foi executado nesta correção. A compilação foi local; não houve deploy.
+
+**Estado e próxima ação:** a Fase 9 continua parcial até a conferência visual/interativa no Chrome. Usando evento e dados fictícios, clicar nos quatro atalhos a partir da visão geral e expandir cartões de participante e grupo, conferindo navegação, rótulos sem corte e campos proporcionais em desktop e celular. A publicação em staging requer autorização específica para esta versão.
