@@ -867,6 +867,7 @@ Uma fase só é considerada concluída quando:
 6. Reproduzir no online os fluxos rápidos da tela de referência: selecionar pessoa cadastrada, criar contato responsável e criar/selecionar grupo sem sair do cadastro nem perder campos digitados. Na área de grupos, tornar a seleção de membros direta e permitir voltar à inclusão de participantes com o estado preservado.
 7. Redesenhar a revelação individual com hierarquia clara: estado de carregamento, identificação de que a mensagem é o resultado pessoal, destaque para a pessoa sorteada e orientação curta para guardar o link. Para link inválido/revogado, explicar o que houve e pedir outro link ao organizador. A prévia de compartilhamento nunca deve expor o resultado.
 8. Aplicar os componentes e a identidade visual Material 3 já existentes, com layout responsivo, foco visível, rótulos semânticos, contraste, escala de texto e áreas de toque de pelo menos 48×48. Antes de implementar, preparar esboços das telas de visão geral, lista/cadastro e revelação para validar a hierarquia.
+9. Estabilizar os campos editáveis no Flutter Web para que o salvamento automático não reconstrua o formulário a cada tecla; manter dimensões compactas, texto legível e máscara brasileira para telefone, sem bloquear números internacionais iniciados por `+`.
 
 **Hierarquia visual adotada para esta implementação:**
 
@@ -885,6 +886,7 @@ Revelação: carregamento/erro seguro → saudação pessoal → resultado desta
 - Uma lista de 200 participantes continua navegável; filtros, detalhe individual e operações em lote funcionam sem atualizar pessoas erradas.
 - A visão geral apresenta contagens e pendências coerentes com as telas e oferece navegação direta; não exibe pares.
 - Link válido mostra somente um resultado; links inválidos/revogados não mostram dados; a tela funciona em celular e computador.
+- Campos de nome e telefone podem ser alterados repetidamente sem congelar a tela, apagar caracteres ou perder o foco; telefones brasileiros recebem máscara, números internacionais com `+` permanecem aceitos e o rascunho recarregado mantém os telefones utilizáveis.
 - Testes cobrem padrões de destinatário, responsável opcional, vínculos rápidos, operações em lote, estados da visão geral e estados da revelação, além da regressão do sorteio e das restrições.
 - `dart format`, `flutter analyze`, testes Flutter e fluxo no Emulator passam; a verificação visual é feita em Chrome móvel e desktop com dados fictícios. Nenhuma mensagem real é enviada.
 

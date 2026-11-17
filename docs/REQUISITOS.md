@@ -165,6 +165,7 @@ Convenções: **DEVE** é obrigatório; **NÃO DEVE** é proibido; **PODE** é o
 - **RF-ONL-16:** a tela de participantes online DEVE permitir busca por nome, filtros de ativos/inativos, expansão sob demanda e seleção em lote; ações em lote DEVEM identificar quantidade e destino antes de aplicar.
 - **RF-ONL-17:** a visão geral do evento online DEVE apresentar contagens, situação, pendências e atalhos, sem exibir participantes sorteados entre si.
 - **RF-ONL-18:** a página de revelação DEVE distinguir carregamento, resultado válido, link inválido/revogado e falha temporária; falha temporária deve oferecer nova tentativa e nenhum estado pode mostrar resultado parcial.
+- **RF-ONL-19:** campos de nome e telefone do formulário online DEVEM permanecer legíveis e editáveis sem perder o foco durante o salvamento automático. Telefones brasileiros devem receber máscara `(DD) 99999-9999` (celular) ou `(DD) 9999-9999` (fixo); números internacionais com `+` continuam aceitos e todos são normalizados para E.164 antes do envio ou da cópia para evento local.
 
 ## 3. Regras de negócio detalhadas
 

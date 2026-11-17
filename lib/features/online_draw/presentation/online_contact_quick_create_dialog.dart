@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/utils/phone_input_formatter.dart';
 import '../../participants/domain/phone_number.dart';
 
 class OnlineRecipientContact {
@@ -77,9 +78,10 @@ class _OnlineContactQuickCreateDialogState
             TextFormField(
               controller: _phone,
               keyboardType: TextInputType.phone,
+              inputFormatters: const [PhoneNumberInputFormatter()],
               decoration: InputDecoration(
                 labelText: 'WhatsApp (opcional)',
-                hintText: '+55 11 99999-9999',
+                hintText: '(11) 99999-9999',
                 errorText: _phoneError,
               ),
               onChanged: (_) {

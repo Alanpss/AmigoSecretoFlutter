@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/providers.dart';
 import '../../../shared/utils/br_format.dart';
+import '../../../shared/utils/phone_input_formatter.dart';
 import '../../groups/domain/group.dart';
 import '../../participants/presentation/widgets/person_picker_dialog.dart';
 import '../data/firebase_configuration.dart';
@@ -51,6 +52,10 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
   Timer? _saveTimer;
   StreamSubscription<User?>? _authSubscription;
   User? _user;
+  final _draftSavedListenable = ValueNotifier(false);
+  final _drawNeedsRefreshListenable = ValueNotifier(false);
+  final _inputRevisionListenable = ValueNotifier(0);
+  final _participantFilterRevisionListenable = ValueNotifier(0);
 
   OnlineDrawDraftRepository get _draftRepository =>
       OnlineDrawDraftRepository(ref.read(appDatabaseProvider).database);
@@ -104,15 +109,19 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
           final row = _ParticipantInput(id: value['id'] as String?)
             ..name.text = name
             ..participantPhone.text =
-                value['participantPhoneE164'] as String? ??
-                (usesAlternate ? '' : legacyPhone)
+                PhoneNumberInputFormatter.formatPhoneForInput(
+                  value['participantPhoneE164'] as String? ??
+                      (usesAlternate ? '' : legacyPhone),
+                )
             ..usesAlternateRecipient = usesAlternate
             ..alternateRecipientName.text =
                 value['alternateRecipientName'] as String? ??
                 (usesAlternate ? legacyRecipient : '')
             ..alternateRecipientPhone.text =
-                value['alternateRecipientPhoneE164'] as String? ??
-                (usesAlternate ? legacyPhone : '')
+                PhoneNumberInputFormatter.formatPhoneForInput(
+                  value['alternateRecipientPhoneE164'] as String? ??
+                      (usesAlternate ? legacyPhone : ''),
+                )
             ..isActive = value['isActive'] as bool? ?? true;
           _rows.add(row);
         }
@@ -156,6 +165,7 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
       _pairingRevision =
           draft['pairingRevision'] as int? ?? (_links.isNotEmpty ? 1 : 0);
       _drawNeedsRefresh = draft['drawNeedsRefresh'] as bool? ?? false;
+      _drawNeedsRefreshListenable.value = _drawNeedsRefresh;
       _needsPersonalDataConfirmation =
           draft['needsPersonalDataConfirmation'] as bool? ?? false;
       _remoteEventMayExist = draft['remoteEventMayExist'] as bool? ?? false;
@@ -171,6 +181,7 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
     setState(() {
       _draftReady = true;
       _draftSaved = draft != null;
+      _draftSavedListenable.value = _draftSaved;
     });
     if (widget.sourceLocalEventId != null) {
       unawaited(_copyLocalEvent(widget.sourceLocalEventId!));
@@ -222,10 +233,15 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
       final guardian = view.guardian;
       final row = _ParticipantInput(id: view.participant.id)
         ..name.text = view.person.displayName
-        ..participantPhone.text = view.person.phoneE164 ?? ''
+        ..participantPhone.text = PhoneNumberInputFormatter.formatPhoneForInput(
+          view.person.phoneE164 ?? '',
+        )
         ..usesAlternateRecipient = guardian != null
         ..alternateRecipientName.text = guardian?.displayName ?? ''
-        ..alternateRecipientPhone.text = guardian?.phoneE164 ?? ''
+        ..alternateRecipientPhone.text =
+            PhoneNumberInputFormatter.formatPhoneForInput(
+              guardian?.phoneE164 ?? '',
+            )
         ..isActive = view.participant.isActive;
       _rows.add(row);
       _addRowListeners(row);
@@ -255,6 +271,7 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
     _pairingRevision = 0;
     _revokedLinks.clear();
     _drawNeedsRefresh = false;
+    _drawNeedsRefreshListenable.value = false;
     _needsPersonalDataConfirmation = true;
     _scheduleDraftSave();
     if (mounted) setState(() {});
@@ -346,7 +363,7 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
   }
 
   void _refreshParticipantFilter() {
-    if (mounted) setState(() {});
+    _participantFilterRevisionListenable.value++;
   }
 
   void _addGroupListeners(_OnlineGroupInput group) {
@@ -378,12 +395,13 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
   void _scheduleDraftSave() {
     if (!_draftReady) return;
     _saveTimer?.cancel();
-    if (mounted) {
-      setState(() {
-        _draftSaved = false;
-        if (_links.isNotEmpty) _drawNeedsRefresh = true;
-      });
+    _draftSaved = false;
+    _draftSavedListenable.value = false;
+    if (_links.isNotEmpty && !_drawNeedsRefresh) {
+      _drawNeedsRefresh = true;
+      _drawNeedsRefreshListenable.value = true;
     }
+    _inputRevisionListenable.value++;
     _saveTimer = Timer(const Duration(milliseconds: 250), () {
       unawaited(_saveDraft());
     });
@@ -451,9 +469,15 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
         'revokedUrls': _revokedLinks.toList(growable: false),
         'remoteEventMayExist': _remoteEventMayExist,
       });
-      if (mounted) setState(() => _draftSaved = true);
+      if (!mounted) return;
+      _draftSaved = true;
+      _draftSavedListenable.value = true;
+      _inputRevisionListenable.value++;
     } catch (_) {
-      if (mounted) setState(() => _draftSaved = false);
+      if (!mounted) return;
+      _draftSaved = false;
+      _draftSavedListenable.value = false;
+      _inputRevisionListenable.value++;
     }
   }
 
@@ -466,6 +490,10 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
     _eventName.dispose();
     _participantSearch.removeListener(_refreshParticipantFilter);
     _participantSearch.dispose();
+    _draftSavedListenable.dispose();
+    _drawNeedsRefreshListenable.dispose();
+    _inputRevisionListenable.dispose();
+    _participantFilterRevisionListenable.dispose();
     for (final row in _rows) {
       row.name.removeListener(_scheduleDraftSave);
       row.participantPhone.removeListener(_scheduleDraftSave);
@@ -637,6 +665,7 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
           _pairingRevision = nextRevision;
           _revokedLinks.clear();
           _drawNeedsRefresh = false;
+          _drawNeedsRefreshListenable.value = false;
           _needsPersonalDataConfirmation = false;
         });
         await _saveDraft();
@@ -812,7 +841,9 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
     }
     final row = _ParticipantInput()
       ..name.text = person.displayName
-      ..participantPhone.text = person.phoneE164 ?? '';
+      ..participantPhone.text = PhoneNumberInputFormatter.formatPhoneForInput(
+        person.phoneE164 ?? '',
+      );
     _addRowListeners(row);
     setState(() => _rows.add(row));
     _scheduleDraftSave();
@@ -837,7 +868,8 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
     setState(() {
       row.usesAlternateRecipient = true;
       row.alternateRecipientName.text = person.displayName;
-      row.alternateRecipientPhone.text = person.phoneE164 ?? '';
+      row.alternateRecipientPhone.text =
+          PhoneNumberInputFormatter.formatPhoneForInput(person.phoneE164 ?? '');
     });
     _scheduleDraftSave();
   }
@@ -860,7 +892,10 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
     setState(() {
       row.usesAlternateRecipient = true;
       row.alternateRecipientName.text = contact.name;
-      row.alternateRecipientPhone.text = contact.phoneE164 ?? '';
+      row.alternateRecipientPhone.text =
+          PhoneNumberInputFormatter.formatPhoneForInput(
+            contact.phoneE164 ?? '',
+          );
     });
     _scheduleDraftSave();
   }
@@ -1089,7 +1124,7 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
     return DefaultTabController(
       length: 5,
       child: Builder(
-        builder: (tabContext) => Scaffold(
+        builder: (_) => Scaffold(
           appBar: AppBar(
             title: const Text('Evento online'),
             actions: [
@@ -1130,11 +1165,17 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
           ),
           body: Column(
             children: [
-              _OnlineWorkspaceHeader(
-                eventName: _eventName.text.trim(),
-                user: user,
-                draftReady: _draftReady,
-                draftSaved: _draftSaved,
+              ListenableBuilder(
+                listenable: Listenable.merge([
+                  _eventName,
+                  _draftSavedListenable,
+                ]),
+                builder: (context, _) => _OnlineWorkspaceHeader(
+                  eventName: _eventName.text.trim(),
+                  user: user,
+                  draftReady: _draftReady,
+                  draftSaved: _draftSaved,
+                ),
               ),
               if (_busy) const LinearProgressIndicator(minHeight: 3),
               if (_error != null)
@@ -1144,19 +1185,35 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
                     setState(() => _error = null);
                   },
                 ),
-              if (_links.isNotEmpty && _drawNeedsRefresh)
-                _OnlineNotice(
-                  icon: Icons.info_outline,
-                  message: 'Os dados mudaram. Os links atuais ainda mostram o sorteio anterior; revise e refaça o sorteio para atualizá-los.',
-                  isWarning: true,
-                ),
+              ValueListenableBuilder<bool>(
+                valueListenable: _drawNeedsRefreshListenable,
+                builder: (context, needsRefresh, _) =>
+                    _links.isNotEmpty && needsRefresh
+                    ? const _OnlineNotice(
+                        icon: Icons.info_outline,
+                        message: 'Os dados mudaram. Os links atuais ainda mostram o sorteio anterior; revise e refaça o sorteio para atualizá-los.',
+                        isWarning: true,
+                      )
+                    : const SizedBox.shrink(),
+              ),
               Expanded(
                 child: user == null
                     ? _buildSignInPanel(context)
                     : OnlineEventWorkspace(
-                        overviewTab: _buildOverviewTab(tabContext),
+                        overviewTab: ListenableBuilder(
+                          listenable: Listenable.merge([
+                            _inputRevisionListenable,
+                            _draftSavedListenable,
+                            _drawNeedsRefreshListenable,
+                          ]),
+                          builder: (context, _) => _buildOverviewTab(context),
+                        ),
                         eventTab: _buildEventTab(context),
-                        participantsTab: _buildParticipantsTab(context),
+                        participantsTab: ListenableBuilder(
+                          listenable: _participantFilterRevisionListenable,
+                          builder: (context, _) =>
+                              _buildParticipantsTab(context),
+                        ),
                         groupsTab: _buildGroupsTab(context),
                         reviewTab: _buildReviewTab(context),
                       ),
@@ -1695,10 +1752,13 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
                 color: Theme.of(context).colorScheme.onSecondaryContainer,
               ),
             ),
-            title: Text(
-              group.name.text.trim().isEmpty
-                  ? 'Novo grupo'
-                  : group.name.text.trim(),
+            title: ListenableBuilder(
+              listenable: group.name,
+              builder: (context, _) => Text(
+                group.name.text.trim().isEmpty
+                    ? 'Novo grupo'
+                    : group.name.text.trim(),
+              ),
             ),
             subtitle: Text(
               '${group.type.label} · ${group.participantIds.length} pessoas · '
@@ -2302,185 +2362,227 @@ class _OnlineParticipantCard extends StatelessWidget {
   final VoidCallback onCreateRecipient;
 
   @override
-  Widget build(BuildContext context) => Card(
-    clipBehavior: Clip.antiAlias,
-    child: ExpansionTile(
-      key: PageStorageKey<String>('online-participant-${row.id}'),
-      initiallyExpanded: false,
-      tilePadding: const EdgeInsets.symmetric(horizontal: 8),
-      leading: Checkbox(
-        value: selected,
-        onChanged: enabled
-            ? (value) => onSelectedChanged(value ?? false)
-            : null,
-      ),
-      title: Text(
-        row.name.text.trim().isEmpty
-            ? 'Participante ${index + 1}'
-            : row.name.text.trim(),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text(
-        '${row.isActive ? 'Ativo' : 'Inativo'} · Link para ${row.resolvedRecipientName.isEmpty ? 'definir destinatário' : row.resolvedRecipientName} · ${row.resolvedRecipientPhone.trim().isEmpty ? 'encaminhamento manual' : formatPhoneForDisplay(row.resolvedRecipientPhone.trim())}',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Switch(
-        value: row.isActive,
-        onChanged: enabled ? onActiveChanged : null,
-      ),
-      childrenPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640, maxHeight: 88),
-            child: TextField(
-              controller: row.name,
-              enabled: enabled,
-              maxLines: 1,
-              expands: false,
-              textCapitalization: TextCapitalization.words,
-              maxLength: 120,
-              decoration: const InputDecoration(
-                labelText: 'Nome do participante',
-                prefixIcon: Icon(Icons.person_outline),
-                isDense: true,
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                counterText: '',
-              ),
-            ),
+  Widget build(BuildContext context) {
+    final summaryListenable = Listenable.merge([
+      row.name,
+      row.participantPhone,
+      row.alternateRecipientName,
+      row.alternateRecipientPhone,
+    ]);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        key: PageStorageKey<String>('online-participant-${row.id}'),
+        initiallyExpanded: false,
+        tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+        leading: Checkbox(
+          value: selected,
+          onChanged: enabled
+              ? (value) => onSelectedChanged(value ?? false)
+              : null,
+        ),
+        title: ListenableBuilder(
+          listenable: summaryListenable,
+          builder: (context, _) => Text(
+            row.name.text.trim().isEmpty
+                ? 'Participante ${index + 1}'
+                : row.name.text.trim(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: row.participantPhone,
-          enabled: enabled,
-          keyboardType: TextInputType.phone,
-          decoration: const InputDecoration(
-            labelText: 'Telefone do participante (opcional)',
-            hintText: '+55 11 99999-9999',
-            helperText: 'Usado para enviar o link ao próprio participante.',
-            prefixIcon: Icon(Icons.call_outlined),
+        subtitle: ListenableBuilder(
+          listenable: summaryListenable,
+          builder: (context, _) => Text(
+            '${row.isActive ? 'Ativo' : 'Inativo'} · Link para ${row.resolvedRecipientName.isEmpty ? 'definir destinatário' : row.resolvedRecipientName} · ${row.resolvedRecipientPhone.trim().isEmpty ? 'encaminhamento manual' : formatPhoneForDisplay(row.resolvedRecipientPhone.trim())}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Outra pessoa receberá o link'),
-          subtitle: const Text(
-            'O resultado continuará sendo deste participante.',
-          ),
-          value: row.usesAlternateRecipient,
-          onChanged: enabled ? onAlternateRecipientChanged : null,
+        trailing: Switch(
+          value: row.isActive,
+          onChanged: enabled ? onActiveChanged : null,
         ),
-        if (row.usesAlternateRecipient) ...[
+        childrenPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        children: [
           Align(
             alignment: Alignment.centerLeft,
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: enabled ? onChooseRecipient : null,
-                  icon: const Icon(Icons.person_search_outlined),
-                  label: const Text('Escolher contato'),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640, maxHeight: 88),
+              child: TextField(
+                controller: row.name,
+                enabled: enabled,
+                maxLines: 1,
+                expands: false,
+                textCapitalization: TextCapitalization.words,
+                maxLength: 120,
+                decoration: const InputDecoration(
+                  labelText: 'Nome do participante',
+                  prefixIcon: Icon(Icons.person_outline),
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  counterText: '',
                 ),
-                TextButton.icon(
-                  onPressed: enabled ? onCreateRecipient : null,
-                  icon: const Icon(Icons.person_add_alt_1),
-                  label: const Text('Novo contato'),
-                ),
-              ],
-            ),
-          ),
-          TextField(
-            controller: row.alternateRecipientName,
-            enabled: enabled,
-            textCapitalization: TextCapitalization.words,
-            maxLength: 120,
-            decoration: const InputDecoration(
-              labelText: 'Nome de quem receberá o link',
-              prefixIcon: Icon(Icons.forward_to_inbox_outlined),
+              ),
             ),
           ),
           const SizedBox(height: 8),
-          TextField(
-            controller: row.alternateRecipientPhone,
-            enabled: enabled,
-            keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(
-              labelText: 'WhatsApp do contato (opcional)',
-              hintText: '+55 11 99999-9999',
-              helperText:
-                  'Sem telefone, o link poderá ser encaminhado manualmente.',
-              prefixIcon: Icon(Icons.call_outlined),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 96),
+            child: TextField(
+              controller: row.participantPhone,
+              enabled: enabled,
+              maxLines: 1,
+              expands: false,
+              keyboardType: TextInputType.phone,
+              inputFormatters: const [PhoneNumberInputFormatter()],
+              decoration: const InputDecoration(
+                labelText: 'Telefone do participante (opcional)',
+                hintText: '(11) 99999-9999',
+                helperText: 'DDD e número; para outro país, comece com +. Usado para enviar o link ao participante.',
+                prefixIcon: Icon(Icons.call_outlined),
+              ),
+            ),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Outra pessoa receberá o link'),
+            subtitle: const Text(
+              'O resultado continuará sendo deste participante.',
+            ),
+            value: row.usesAlternateRecipient,
+            onChanged: enabled ? onAlternateRecipientChanged : null,
+          ),
+          if (row.usesAlternateRecipient) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: enabled ? onChooseRecipient : null,
+                    icon: const Icon(Icons.person_search_outlined),
+                    label: const Text('Escolher contato'),
+                  ),
+                  TextButton.icon(
+                    onPressed: enabled ? onCreateRecipient : null,
+                    icon: const Icon(Icons.person_add_alt_1),
+                    label: const Text('Novo contato'),
+                  ),
+                ],
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640, maxHeight: 88),
+                child: TextField(
+                  controller: row.alternateRecipientName,
+                  enabled: enabled,
+                  maxLines: 1,
+                  expands: false,
+                  textCapitalization: TextCapitalization.words,
+                  maxLength: 120,
+                  decoration: const InputDecoration(
+                    labelText: 'Nome de quem receberá o link',
+                    prefixIcon: Icon(Icons.forward_to_inbox_outlined),
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    counterText: '',
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 96),
+              child: TextField(
+                controller: row.alternateRecipientPhone,
+                enabled: enabled,
+                maxLines: 1,
+                expands: false,
+                keyboardType: TextInputType.phone,
+                inputFormatters: const [PhoneNumberInputFormatter()],
+                decoration: const InputDecoration(
+                  labelText: 'WhatsApp do contato (opcional)',
+                  hintText: '(11) 99999-9999',
+                  helperText: 'DDD e número; para outro país, comece com +. Sem telefone, encaminhe manualmente.',
+                  prefixIcon: Icon(Icons.call_outlined),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Grupos',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          if (groups.isEmpty)
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'Crie um grupo se houver pessoas que não devem se sortear.',
+                ),
+              ),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final group in groups)
+                  FilterChip(
+                    label: Text(
+                      group.name.text.trim().isEmpty
+                          ? 'Novo grupo'
+                          : group.name.text.trim(),
+                    ),
+                    selected: group.participantIds.contains(row.id),
+                    onSelected: !enabled
+                        ? null
+                        : (value) => onGroupChanged(group, value),
+                  ),
+              ],
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: enabled ? onCreateGroup : null,
+              icon: const Icon(Icons.group_add_outlined),
+              label: const Text('Criar grupo e incluir aqui'),
+            ),
+          ),
+          const Divider(),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(
+              spacing: 8,
+              children: [
+                if (canRemove)
+                  TextButton.icon(
+                    onPressed: enabled ? onRemove : null,
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Remover participante'),
+                  ),
+              ],
             ),
           ),
         ],
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Text('Grupos', style: Theme.of(context).textTheme.titleSmall),
-        ),
-        if (groups.isEmpty)
-          const Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                'Crie um grupo se houver pessoas que não devem se sortear.',
-              ),
-            ),
-          )
-        else
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final group in groups)
-                FilterChip(
-                  label: Text(
-                    group.name.text.trim().isEmpty
-                        ? 'Novo grupo'
-                        : group.name.text.trim(),
-                  ),
-                  selected: group.participantIds.contains(row.id),
-                  onSelected: !enabled
-                      ? null
-                      : (value) => onGroupChanged(group, value),
-                ),
-            ],
-          ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: enabled ? onCreateGroup : null,
-            icon: const Icon(Icons.group_add_outlined),
-            label: const Text('Criar grupo e incluir aqui'),
-          ),
-        ),
-        const Divider(),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Wrap(
-            spacing: 8,
-            children: [
-              if (canRemove)
-                TextButton.icon(
-                  onPressed: enabled ? onRemove : null,
-                  icon: const Icon(Icons.delete_outline),
-                  label: const Text('Remover participante'),
-                ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _OnlineStepFooter extends StatelessWidget {

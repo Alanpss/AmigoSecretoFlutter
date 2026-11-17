@@ -220,10 +220,11 @@ class OnlineDraftLocalCopyRepository {
   String? _optionalPhone(String? value) {
     final phone = value?.trim();
     if (phone == null || phone.isEmpty) return null;
-    if (!isValidE164(phone)) {
+    final parsed = parsePhoneNumber(phone);
+    if (!parsed.isValid) {
       throw const FormatException('Um telefone do rascunho online é inválido.');
     }
-    return phone;
+    return parsed.e164;
   }
 
   static String _uuid() => const Uuid().v4();
