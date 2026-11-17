@@ -844,3 +844,11 @@ Após a correção anterior, o usuário enviou uma captura em que a área de edi
 **Verificação executada:** `dart format lib/features/online_draw/presentation/online_draw_page.dart` formatou o arquivo; `flutter analyze` passou sem issues; `flutter build web --release` concluiu com sucesso em 72,2 s (avisos informativos de dry-run Wasm e tree-shaking); `git diff --check` passou. Nenhum teste automatizado ou conferência visual no navegador foi executado. Nenhum deploy foi feito.
 
 **Próxima ação:** reconstruir/atualizar o app local e conferir no Chrome os campos de nome de participante e grupo com dados fictícios. Se a área continuar alta, capturar o cartão inteiro para diagnosticar os outros campos e seus limites. A Fase 9 permanece parcial; deploy em staging requer autorização específica.
+
+## 72. Contêiner Web local atualizado — 2026-11-17
+
+Ao investigar o relato de que o campo permanecia gigante, foi confirmado que `docker compose up --build --detach` construiu a imagem Web nova, mas manteve o contêiner anterior (criado 22 horas antes) em execução. Portanto, a tela local ainda não estava servindo a imagem atual.
+
+**Ação e verificação:** `docker compose up --detach --force-recreate --no-deps web` recriou somente o serviço Web; API e volumes dos Emulators foram preservados. O ID da imagem do contêiner passou a corresponder à imagem recém-construída, o Web ficou `healthy` e `curl.exe http://127.0.0.1:8081/` retornou HTTP 200. Nenhum teste automatizado ou conferência visual no Chrome foi feito; não houve deploy.
+
+**Próxima ação:** atualizar `http://127.0.0.1:8081/` no Chrome com `Ctrl+F5` e conferir os campos com dados fictícios. O endereço de staging continua na versão anterior até uma publicação autorizada desta versão.
