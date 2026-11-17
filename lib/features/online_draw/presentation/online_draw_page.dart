@@ -680,8 +680,10 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
       if (mounted) {
         setState(() {
           _error =
-              'Não foi possível alcançar a API do sorteio. Confirme que '
-              'o serviço Dart está rodando no terminal da API na porta 8090.';
+              'Não foi possível conectar ao serviço do sorteio. '
+              'Confira sua conexão e tente novamente. '
+              'No Docker local, verifique se a API está ativa na porta 8090. '
+              'No staging, atualize o app e tente novamente.';
         });
       }
     } on OnlineDrawAuthenticationException {
@@ -1126,25 +1128,31 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
       child: Builder(
         builder: (_) => Scaffold(
           appBar: AppBar(
-            title: const Text('Evento online'),
+            title: ListenableBuilder(
+              listenable: Listenable.merge([_eventName, _draftSavedListenable]),
+              builder: (context, _) => _OnlineWorkspaceAppBarTitle(
+                eventName: _eventName.text.trim(),
+                user: user,
+                draftReady: _draftReady,
+                draftSaved: _draftSaved,
+              ),
+            ),
             actions: [
               IconButton(
                 tooltip: 'Voltar à lista de eventos online',
                 onPressed: () => context.go('/online'),
                 icon: const Icon(Icons.list_alt),
               ),
-              if (user != null)
-                PopupMenuButton<String>(
-                  tooltip: 'Mais opções',
-                  onSelected: (action) {
-                    if (action == 'copy') {
-                      _copyOnlineDraftToLocal();
-                    } else if (action == 'sign-out') {
-                      _signOut();
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    if (_draftReady)
+              if (user != null) ...[
+                if (_draftReady)
+                  PopupMenuButton<String>(
+                    tooltip: 'Ações do evento',
+                    onSelected: (action) {
+                      if (action == 'copy') {
+                        _copyOnlineDraftToLocal();
+                      }
+                    },
+                    itemBuilder: (context) => [
                       const PopupMenuItem(
                         value: 'copy',
                         child: ListTile(
@@ -1152,31 +1160,18 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
                           title: Text('Copiar como evento local'),
                         ),
                       ),
-                    const PopupMenuItem(
-                      value: 'sign-out',
-                      child: ListTile(
-                        leading: Icon(Icons.logout),
-                        title: Text('Sair da conta'),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
+                IconButton(
+                  tooltip: 'Sair da conta',
+                  onPressed: _busy ? null : _signOut,
+                  icon: const Icon(Icons.logout),
                 ),
+              ],
             ],
           ),
           body: Column(
             children: [
-              ListenableBuilder(
-                listenable: Listenable.merge([
-                  _eventName,
-                  _draftSavedListenable,
-                ]),
-                builder: (context, _) => _OnlineWorkspaceHeader(
-                  eventName: _eventName.text.trim(),
-                  user: user,
-                  draftReady: _draftReady,
-                  draftSaved: _draftSaved,
-                ),
-              ),
               if (_busy) const LinearProgressIndicator(minHeight: 3),
               if (_error != null)
                 _OnlineErrorBanner(
@@ -2086,8 +2081,8 @@ class _OnlineGroupInput {
   void dispose() => name.dispose();
 }
 
-class _OnlineWorkspaceHeader extends StatelessWidget {
-  const _OnlineWorkspaceHeader({
+class _OnlineWorkspaceAppBarTitle extends StatelessWidget {
+  const _OnlineWorkspaceAppBarTitle({
     required this.eventName,
     required this.user,
     required this.draftReady,
@@ -2102,8 +2097,6 @@ class _OnlineWorkspaceHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final title = eventName.isEmpty ? 'Organize seu sorteio' : eventName;
     final status = !draftReady
         ? 'Carregando rascunho'
         : eventName.isEmpty
@@ -2111,97 +2104,66 @@ class _OnlineWorkspaceHeader extends StatelessWidget {
         : draftSaved
         ? 'Salvo neste dispositivo'
         : 'Salvando alterações';
-    final intro = user == null
-        ? 'Quatro etapas simples, sem revelar os pares na área do organizador.'
+    final eventTitle = eventName.isEmpty ? 'Evento online' : eventName;
+    final accountStatus = user == null
+        ? 'Entre com Google para continuar'
         : 'Conectado como ${user!.displayName ?? user!.email ?? 'organizador'}';
-    final titleBlock = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final isSaved = draftReady && (draftSaved || eventName.isEmpty);
+    final compactStatus = !draftReady
+        ? 'Carregando'
+        : isSaved
+        ? 'Salvo'
+        : 'Salvando';
+
+    return Row(
       children: [
-        Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleLarge?.copyWith(
-            color: theme.colorScheme.onPrimary,
-            fontWeight: FontWeight.w800,
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                eventTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                accountStatus,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall,
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          intro,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onPrimary.withValues(alpha: 0.9),
+        const SizedBox(width: 8),
+        Tooltip(
+          message: status,
+          child: Semantics(
+            label: status,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isSaved ? Icons.save_outlined : Icons.sync,
+                  size: 18,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  compactStatus,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],
-    );
-    final stateChip = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.onPrimary.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(100),
-        border: Border.all(
-          color: theme.colorScheme.onPrimary.withValues(alpha: 0.2),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            draftReady && (draftSaved || eventName.isEmpty)
-                ? Icons.cloud_done_outlined
-                : Icons.sync,
-            size: 18,
-            color: theme.colorScheme.onPrimary,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            status,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.onPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1040),
-        child: Container(
-          width: double.infinity,
-          margin: EdgeInsets.fromLTRB(
-            width < 600 ? 12 : 20,
-            12,
-            width < 600 ? 12 : 20,
-            12,
-          ),
-          padding: EdgeInsets.all(width < 600 ? 18 : 24),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [theme.colorScheme.primary, theme.colorScheme.tertiary],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: width < 640
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [titleBlock, const SizedBox(height: 14), stateChip],
-                )
-              : Row(
-                  children: [
-                    Expanded(child: titleBlock),
-                    const SizedBox(width: 20),
-                    stateChip,
-                  ],
-                ),
-        ),
-      ),
     );
   }
 }
@@ -2218,24 +2180,56 @@ class _OnlineErrorBanner extends StatelessWidget {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1040),
-        child: Card(
-          color: colors.errorContainer,
-          child: ListTile(
-            leading: Icon(Icons.error_outline, color: colors.onErrorContainer),
-            title: Text(
-              message,
-              style: TextStyle(color: colors.onErrorContainer),
-            ),
-            trailing: IconButton(
-              tooltip: 'Dispensar aviso',
-              onPressed: onDismiss,
-              icon: Icon(Icons.close, color: colors.onErrorContainer),
-            ),
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+          decoration: BoxDecoration(
+            color: colors.errorContainer,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              const SizedBox(width: 12),
+              Icon(Icons.error_outline, color: colors.onErrorContainer),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.onErrorContainer),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Ver detalhes do erro',
+                onPressed: () => _showDetails(context),
+                icon: Icon(Icons.info_outline, color: colors.onErrorContainer),
+              ),
+              IconButton(
+                tooltip: 'Dispensar aviso',
+                onPressed: onDismiss,
+                icon: Icon(Icons.close, color: colors.onErrorContainer),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+
+  Future<void> _showDetails(BuildContext context) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Detalhes do erro'),
+      content: SingleChildScrollView(child: Text(message)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Fechar'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _OnlineNotice extends StatelessWidget {

@@ -629,11 +629,12 @@ Não criar interfaces para tudo; apenas para bordas de plataforma ou aleatorieda
 - O destinatário resolvido usa o próprio participante e telefone próprio por padrão. Selecionar um contato existente apenas copia nome/telefone para o rascunho; criar um contato alternativo dentro do online não escreve no cadastro local reutilizável. Os dados permanecem locais até a confirmação de envio ao serviço no sorteio.
 - A cópia online → local cria uma identidade local para o destinatário alternativo e atribui o telefone próprio à pessoa participante; para rascunhos antigos, usa o destinatário resolvido legado.
 - A experiência online usa uma visão geral sem pares, lista de participantes recolhível, busca/filtros e operações em lote com confirmação. Os grupos criados nessa tela continuam no rascunho online e não escrevem no repositório local de grupos.
+- O workspace online mantém nome do evento, sessão e estado de salvamento na barra superior; erros são exibidos em uma linha e o texto completo fica em um diálogo acessível pelo botão de detalhes.
 - A página pública de revelação mostra estado de carregamento, resultado válido, link indisponível ou falha temporária com nova tentativa. O documento HTML não adiciona metadata com o resultado, e não há ação de compartilhamento que possa expor o nome sorteado numa prévia.
 - A exclusão de evento online autenticada remove em um único commit Firestore o documento do evento e os resultados referenciados pelos hashes de links. A UI remove o rascunho local somente após confirmação do servidor, para não deixar links ativos sem um registro gerenciável.
 - O rascunho registra quando uma tentativa já pode ter criado o documento remoto; a exclusão é idempotente se o documento não chegou a ser criado, e nunca permite apagar documento de outro organizador.
 - A tela do organizador observa `FirebaseAuth.authStateChanges`; a ação sair aguarda o logout e atualiza imediatamente o estado de sessão exibido.
-- A tela traduz erros HTTP conhecidos e falha de conexão da API em instruções seguras; detalhes de exceção, payload e telefones não são mostrados.
+- A tela traduz erros HTTP conhecidos e falha de conexão da API em instruções seguras; detalhes de exceção, payload e telefones não são mostrados. A interface compacta a mensagem em uma linha e oferece detalhes sob demanda.
 
 ### 13.2 Ambiente Docker e build/deploy
 
