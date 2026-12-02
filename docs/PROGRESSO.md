@@ -928,3 +928,15 @@ O usuário autorizou o commit e solicitou publicar em produção para testar a a
 **Verificação do destino:** o repositório não contém `.firebaserc` nem workflow de produção; o único fluxo de deploy é `.github/workflows/deploy-staging.yml`, que publica no ambiente `staging`. A documentação identifica `amigo-secreto-oculto` como staging. `firebase projects:list --json` não pôde autenticar porque o Firebase CLI desta sessão não está conectado. Portanto, não foi possível identificar/configurar um destino completo de produção (Firebase Hosting, Cloud Run e Firestore) nem confirmar credenciais para publicação.
 
 **Estado:** a publicação em produção está autorizada, mas não foi executada; não substituir o ambiente de staging por produção. A Fase 9 e a Fase 10 continuam parciais, com as pendências de validação já descritas acima. O próximo passo é obter/confirmar o projeto Firebase e GCP de produção, configurar seu serviço Cloud Run e workflow/variáveis de deploy, e então publicar após a configuração estar pronta. Nenhum dado real foi acessado.
+
+## 79. Cobertura automatizada das Fases 9 e 10 — 2026-12-02
+
+Para concluir as validações pendentes, foram adicionados testes ao relatório de auditoria e à página de revelação.
+
+**Correção encontrada pelos testes:** o botão “Tentar novamente” da revelação passava uma expressão que devolvia `Future` ao `setState`. O callback agora atualiza o estado de forma síncrona; o teste reproduz o primeiro erro temporário e confirma sucesso na tentativa seguinte.
+
+**Validação executada:** `dart format --output=none --set-exit-if-changed .` verificou 127 arquivos sem mudanças; `flutter analyze` passou sem issues; `flutter test` passou com 104 testes. Os 8 testes direcionados do relatório e da página de revelação também passaram. No servidor, com `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080` e `GOOGLE_CLOUD_PROJECT=demo-amigosecreto`, `dart analyze` e `dart test` passaram; os testes de integração do Emulator deixaram de ser pulados e cobriram regras anônimas, 200 resultados, leitura de auditoria, propriedade e revogação. `docker compose build api web` compilou a API e concluiu `flutter build web --release` em 135,6 s; apenas avisos informativos de Wasm dry-run/tree-shaking foram exibidos.
+
+**Validação manual pendente:** o navegador local chegou ao login simulado do Firebase Auth Emulator. Foi solicitada a criação manual de uma conta fictícia para prosseguir; o controle ainda não foi devolvido. Nenhum sorteio foi criado nesta etapa e não houve acesso a dados reais.
+
+**Estado e próxima ação:** as regressões automatizadas conhecidas estão corrigidas e cobertas, mas Fases 9 e 10 ainda não podem ser aceitas. Após o usuário concluir o login fictício e retornar, atualizar o container Web com a imagem recém-compilada e validar o fluxo completo do organizador e a exportação JSON com Emulator. Só então atualizar os estados das fases. A publicação em produção segue separada: este repositório não tem workflow nem alvo de produção configurados.

@@ -117,7 +117,7 @@ class OnlineDrawAuditReportBuilder {
             : participantRefs[receiverId];
         assignments.add({
           'participantRef': giverRef,
-          if (receiverRef != null) 'resultRef': receiverRef,
+          'resultRef': ?receiverRef,
         });
         if (receiverId == null ||
             receiverRef == null ||
@@ -262,10 +262,11 @@ class OnlineDrawAuditReportBuilder {
         'ref': participantRef,
         'active': active,
         'linkRecipientType': usesAlternate ? 'alternate' : 'self',
-        if (recipientRef != null) 'linkRecipientRef': recipientRef,
-        if (active) 'linkStatus': status,
-        if (active && receivers.length == 1 && receiverId != null)
-          'resultRef': participantRefs[receiverId],
+        'linkRecipientRef': ?recipientRef,
+        'linkStatus': ?(active ? status : null),
+        'resultRef': ?(active && receivers.length == 1 && receiverId != null
+            ? participantRefs[receiverId]
+            : null),
       });
     }
 

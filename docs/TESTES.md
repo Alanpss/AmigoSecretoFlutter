@@ -592,7 +592,7 @@ Execute no Chrome com Auth/Firestore Emulator e dados fictícios. O código atua
 10. Confira em viewport móvel e desktop que a página não transborda, os controles têm rótulos claros e foco/escala de texto permanecem usáveis. Não envie mensagens reais pelo WhatsApp.
 11. Confira na barra superior que nome, sessão e estado de salvamento ficam junto das ações de navegação/conta sem ocupar uma faixa no conteúdo. Provoque uma falha com dados fictícios ou indisponibilidade local controlada: a mensagem deve ocupar uma linha, **Ver detalhes do erro** deve abrir a orientação completa e fechar o diálogo/dispensar o aviso não deve alterar o rascunho.
 
-**Estado:** roteiro acrescentado em 2026-11-16. A validação de UI/UX desta fase ainda não foi executada; só a regressão do sorteio corrigido em staging foi confirmada pelo usuário.
+**Cobertura automatizada:** `test/features/online_draw/presentation/online_reveal_page_test.dart` verifica carregamento, resultado individual, link inválido/revogado e erro temporário com nova tentativa. O teste de regressão do retry também cobre que a ação atualiza o estado sem lançar exceção. A conferência manual no Chrome das telas do organizador e dos viewports móvel/desktop ainda precisa ser concluída.
 
 ### Validação manual — Fase 10: relatório de auditoria online
 
@@ -607,4 +607,4 @@ Executar primeiro com Auth/Firestore Emulator e dados fictícios. A Fase 10 foi 
 7. Sem login, e como outro usuário, chamar a rota de auditoria: deve retornar 401 e 403 respectivamente. Confirmar que a resposta normal de criar links e a revelação individual mantêm seus contratos; nenhum par aparece na tela do organizador.
 8. Repetir com 200 participantes. Conferir que o JSON é baixado sem travar, e que nenhuma falha de leitura, link faltante ou duplicidade gera estado de aprovação.
 
-**Cobertura automatizada prevista:** serviço e endpoint audit, posse do evento, IDs novos e resultados legados com nome único/ambíguo, links válidos/revogados/ausentes, falha parcial, validação de grupos e 200 participantes. Ainda não executada.
+**Cobertura automatizada:** `test/features/online_draw/domain/online_draw_audit_report_test.dart` verifica pseudonimização, nomes duplicados, cobertura/pares/grupos, link revogado, falha parcial e 200 participantes. `server/test/online_draw_audit_test.dart` verifica autenticação, posse, revisão, resultado legado ambíguo, status válido/revogado/não verificado, resposta sem nomes/tokens, erro 400 seguro e 200 participantes. A integração Firestore Emulator em `server/test/firestore_emulator_integration_test.dart` valida 200 resultados, IDs de destinatário, posse, revogação e acesso negado anônimo. Os testes automatizados passaram; falta concluir a validação manual do roteiro no Emulator com login fictício e export real do arquivo.

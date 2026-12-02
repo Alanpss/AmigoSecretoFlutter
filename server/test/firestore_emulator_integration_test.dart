@@ -72,6 +72,39 @@ void main() {
             entry.value,
           );
         }
+
+        final snapshot = await store.loadAuditSnapshot(
+          eventId: eventId,
+          ownerUid: 'owner',
+        );
+        expect(snapshot, isNotNull);
+        expect(snapshot!.linkHashes, hasLength(200));
+        expect(snapshot.lookups, hasLength(200));
+        expect(
+          snapshot.lookups.every((lookup) => lookup.status == 'found'),
+          isTrue,
+        );
+        expect(
+          snapshot.lookups.every((lookup) => lookup.result?.receiverId != null),
+          isTrue,
+        );
+        expect(
+          await store.loadAuditSnapshot(eventId: eventId, ownerUid: 'other'),
+          isNull,
+        );
+
+        final revokedHash = results.keys.first;
+        await store.revokeToken(revokedHash);
+        final afterRevoke = await store.loadAuditSnapshot(
+          eventId: eventId,
+          ownerUid: 'owner',
+        );
+        expect(
+          afterRevoke!.lookups
+              .singleWhere((lookup) => lookup.tokenHash == revokedHash)
+              .status,
+          'missing',
+        );
       });
 
       test(
@@ -159,6 +192,7 @@ Map<String, StoredDrawResult> _results(
       pairingRevision: revision,
       participantId: 'participant-$index',
       participantName: 'Participante $index',
+      receiverId: 'receiver-$index',
       receiverName: 'Destinatário $index',
     ),
 };
@@ -171,6 +205,7 @@ void _expectStoredResult(StoredDrawResult? actual, StoredDrawResult expected) {
   expect(actual.pairingRevision, expected.pairingRevision);
   expect(actual.participantId, expected.participantId);
   expect(actual.participantName, expected.participantName);
+  expect(actual.receiverId, expected.receiverId);
   expect(actual.receiverName, expected.receiverName);
 }
 

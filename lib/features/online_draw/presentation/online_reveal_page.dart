@@ -5,8 +5,10 @@ import '../data/firebase_configuration.dart';
 import '../data/online_draw_client.dart';
 
 class OnlineRevealPage extends StatefulWidget {
-  const OnlineRevealPage({super.key, required this.token});
+  const OnlineRevealPage({super.key, required this.token, this.loadResult});
+
   final String token;
+  final Future<OnlineResult?> Function(String token)? loadResult;
 
   @override
   State<OnlineRevealPage> createState() => _OnlineRevealPageState();
@@ -22,6 +24,8 @@ class _OnlineRevealPageState extends State<OnlineRevealPage> {
   }
 
   Future<OnlineResult?> _load() {
+    final testLoader = widget.loadResult;
+    if (testLoader != null) return testLoader(widget.token);
     final api = const String.fromEnvironment('ONLINE_DRAW_API_BASE_URL');
     if (api.isEmpty || !FirebaseConfiguration.canInitialize) {
       return Future.error(const OnlineDrawClientException());
@@ -32,7 +36,12 @@ class _OnlineRevealPageState extends State<OnlineRevealPage> {
     ).reveal(widget.token);
   }
 
-  void _retry() => setState(() => _result = _load());
+  void _retry() {
+    final nextResult = _load();
+    setState(() {
+      _result = nextResult;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
