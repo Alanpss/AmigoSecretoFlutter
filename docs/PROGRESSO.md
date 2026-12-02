@@ -1,16 +1,16 @@
 # Progresso
 
 **Última atualização:** 2026-12-02
-**Fase atual:** Fase 10 — Relatório de auditoria do sorteio online **autorizada pelo usuário em 2026-12-02, em andamento**; os critérios manuais pendentes da Fase 9 continuam registrados e não foram considerados aceitos
+**Fase atual:** Fases 9 e 10 — experiência online e auditoria **em validação parcial**; ambas seguem abertas até completar seus critérios manuais
 **Fase anterior:** Fase 7 — Cópia e gestão de eventos online **aceita pelo usuário em 2026-11-12; commit `b5b9b68`**
-**Implementação:** Fases 1–8 aceitas; Fase 9 parcialmente implementada e pendente de validação manual; Fase 10 autorizada explicitamente pelo usuário nesta continuação
+**Implementação:** Fases 1–8 aceitas; Fases 9 e 10 implementadas em parte e ainda sem aceite final
 **Instalações realizadas:** Flutter 3.47.9 stable no escopo do usuário
 
 Este documento é a fonte de verdade para o **estado real do trabalho** e para o ponto exato de retomada. Em caso de divergência com outros documentos, vale o que está registrado aqui; o conflito deve ser resolvido antes de continuar.
 
 ## 1. Situação em uma frase
 
-As Fases 1 a 8 foram aceitas pelo usuário, com limitações registradas. A Fase 9 permanece parcialmente implementada e sem validação manual final. Em 2026-12-02, o usuário autorizou explicitamente a implementação do relatório de auditoria online da Fase 10; essa autorização não declara a Fase 9 aceita.
+As Fases 1 a 8 foram aceitas pelo usuário, com limitações registradas. Fases 9 e 10 receberam validação manual parcial em 2026-12-02 no navegador interno contra os emuladores locais; nenhuma foi aceita porque ainda há critérios manuais pendentes.
 
 ## 2. Situação por fase
 
@@ -25,12 +25,14 @@ As Fases 1 a 8 foram aceitas pelo usuário, com limitações registradas. A Fase
 | 6 — Sorteio online e links individuais | Aceita pelo usuário em 2026-11-12 | Testes automatizados Emulator/Flutter passaram; usuário confirmou no Chrome grupos/restrições, repetição, invalidação de links antigos, token inválido e sorteio impossível | Nenhuma; deploy e projeto real seguem sem autorização |
 | 7 — Cópia e gestão de eventos online | Aceita pelo usuário em 2026-11-12 | Testes automatizados e validações manuais Chrome confirmadas pelo usuário, incluindo múltiplos eventos, cópias, saída, cancelamento e exclusão com invalidação de links | Nenhuma |
 | 8 — Ambiente Docker e automação de publicação | Aceita pelo usuário em 2026-11-16 | Compose/CI e deploy de staging passaram; usuário confirmou que o sorteio após a correção de telefone funcionou; seções 41–66 e 69 | Nenhuma; detalhes de experiência de tela foram transferidos à Fase 9 |
-| 9 — Experiência online alinhada ao fluxo local | Autorizada em 2026-11-16; em andamento | Visão geral, destinatário próprio por padrão, lista compacta, busca/filtros/ações em lote, seleção rápida de contato/grupo e revelação melhorada implementados; seção 69 | Validar no Chrome com dados fictícios, executar os testes da fase e fechar os critérios restantes |
-| 10 — Relatório de auditoria do sorteio online | Autorizada; implementação parcial | Endpoint autenticado, verificação Firestore, montagem/exportação JSON e aviso de sensibilidade implementados; validação pendente | Completar revisão técnica e executar critérios de `docs/TESTES.md`; manter a Fase 9 separada e não publicar sem autorização |
+| 9 — Experiência online alinhada ao fluxo local | Autorizada em 2026-11-16; validação parcial | No Emulator: grupo restrito, quatro participantes ativos, sorteio com quatro links, tela do organizador sem pares e resposta visual para token inválido; máscara brasileira observada. Ainda faltam atalhos da visão geral, ações em lote/cópia, edição com teclado e persistência, revelação válida e responsividade | Repetir a edição com teclado real no Chrome e concluir os itens pendentes de `docs/TESTES.md`; investigar a apresentação concatenada do destinatário no evento de teste |
+| 10 — Relatório de auditoria do sorteio online | Autorizada em 2026-12-02; validação parcial | Exportação real no Emulator: JSON pseudonimizado aprovou quatro resultados e links válidos; após revogar um link, novo relatório marcou falha e um link inválido, sem aprovação parcial. Cobertura automatizada anterior inclui 200 participantes e autorização | Validar destinatários compartilhados, inativos/nomes duplicados, alterações pós-sorteio e falha temporária; conferir novamente a resposta não verificada |
 
 ## 3. Ponto exato de retomada
 
-Fases 6 e 7 foram aceitas em 2026-11-12; a Fase 7 foi commitada em `b5b9b68`. Os projetos Firebase `amigo-secreto-blacks` (login real validado localmente) e `amigo-secreto-oculto` (staging, Hosting, Firestore e Google Auth configurados) foram criados pelo usuário. O usuário relata APIs necessárias habilitadas, plano Blaze ativo, repositório Artifact Registry criado em `southamerica-east1`, concessão das permissões de Artifact Registry Writer no repositório e Service Account User na conta runtime, além dos papéis do deployer e vínculo WIF limitado ao repository ID. O Environment `staging` tem as variáveis requeridas e a branch `main`; o usuário confirmou os valores. Os workflows #2 e #3 publicaram Hosting, regras e API no Cloud Run. O usuário confirmou em 2026-11-16 que, após recarregar e testar, o sorteio online passou. A Fase 8 foi aceita; a Fase 9 foi iniciada. Nenhuma mensagem real foi enviada pelo agente.
+Fases 6 e 7 foram aceitas em 2026-11-12; a Fase 7 foi commitada em `b5b9b68`. Os projetos Firebase `amigo-secreto-blacks` (login real validado localmente) e `amigo-secreto-oculto` (staging, Hosting, Firestore e Google Auth configurados) foram criados pelo usuário. O usuário relata APIs necessárias habilitadas, plano Blaze ativo, repositório Artifact Registry criado em `southamerica-east1`, concessão das permissões de Artifact Registry Writer no repositório e Service Account User na conta runtime, além dos papéis do deployer e vínculo WIF limitado ao repository ID. O Environment `staging` tem as variáveis requeridas e a branch `main`; o usuário confirmou os valores. Os workflows #2 e #3 publicaram Hosting, regras e API no Cloud Run. O usuário confirmou em 2026-11-16 que, após recarregar e testar, o sorteio online passou. A Fase 8 foi aceita; a Fase 9 foi iniciada.
+
+**Retomada atual (2026-12-02):** Auth e Firestore Emulators, API e Web Docker locais estão em uso. O login fictício foi concluído. O evento fictício continua no Emulator com quatro participantes ativos, uma restrição de grupo, quatro links e um link revogado. O Web segue acessível em `http://127.0.0.1:8081/`; os dois JSONs de auditoria ficam na pasta Downloads e não foram adicionados ao repositório. Retomar pelos itens pendentes das seções 80 e `docs/TESTES.md`. Nenhuma mensagem real foi enviada pelo agente.
 
 ## 4. Escopo entregue na Fase 1
 
@@ -937,6 +939,28 @@ Para concluir as validações pendentes, foram adicionados testes ao relatório 
 
 **Validação executada:** `dart format --output=none --set-exit-if-changed .` verificou 127 arquivos sem mudanças; `flutter analyze` passou sem issues; `flutter test` passou com 104 testes. Os 8 testes direcionados do relatório e da página de revelação também passaram. No servidor, com `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080` e `GOOGLE_CLOUD_PROJECT=demo-amigosecreto`, `dart analyze` e `dart test` passaram; os testes de integração do Emulator deixaram de ser pulados e cobriram regras anônimas, 200 resultados, leitura de auditoria, propriedade e revogação. `docker compose build api web` compilou a API e concluiu `flutter build web --release` em 135,6 s; apenas avisos informativos de Wasm dry-run/tree-shaking foram exibidos.
 
-**Validação manual pendente:** o navegador local chegou ao login simulado do Firebase Auth Emulator. Foi solicitada a criação manual de uma conta fictícia para prosseguir; o controle ainda não foi devolvido. Nenhum sorteio foi criado nesta etapa e não houve acesso a dados reais.
+**Estado naquela etapa:** o navegador local chegou ao login simulado do Firebase Auth Emulator. O login fictício e a validação manual parcial foram concluídos depois; ver seção 80. Nenhum dado real foi acessado.
 
-**Estado e próxima ação:** as regressões automatizadas conhecidas estão corrigidas e cobertas, mas Fases 9 e 10 ainda não podem ser aceitas. Após o usuário concluir o login fictício e retornar, atualizar o container Web com a imagem recém-compilada e validar o fluxo completo do organizador e a exportação JSON com Emulator. Só então atualizar os estados das fases. A publicação em produção segue separada: este repositório não tem workflow nem alvo de produção configurados.
+**Estado e próxima ação:** as regressões automatizadas conhecidas estão corrigidas e cobertas, mas Fases 9 e 10 ainda não podem ser aceitas. O login fictício foi concluído e a validação manual parcial está registrada na seção 80; completar os critérios restantes antes de alterar o estado. A publicação em produção segue separada: este repositório não tem workflow nem alvo de produção configurados.
+
+## 80. Validação manual parcial das Fases 9 e 10 — 2026-12-02
+
+O usuário concluiu o login fictício no navegador interno. A sessão usou o Web/API locais e Auth/Firestore Emulators; não acessou produção nem enviou mensagens.
+
+**Fase 9 — evidência observada:**
+
+- Evento fictício com quatro participantes ativos e um grupo de família restrito com duas pessoas. A tela de grupo mostrou exatamente esses dois membros e a restrição ativa.
+- O sorteio foi concluído e a tela do organizador mostrou quatro links e a indicação de que os pares permaneciam ocultos. O cartão exibiu apenas participante e destinatário, sem o resultado sorteado.
+- Um token inventado abriu a página “Este link não está disponível”, sem exibir resultado.
+- O campo de telefone mostrou a máscara brasileira `(11) 90000-0000` para o valor de teste de 11 dígitos.
+- O botão **Preparar WhatsApp** não abriu uma nova aba no navegador interno. Nenhuma mensagem foi enviada; não foi possível confirmar se houve tentativa de abrir um aplicativo externo.
+
+**Pendência da Fase 9:** durante a entrada automatizada do contato fictício, o resumo do destinatário ficou concatenado mesmo após o campo apresentar outro valor. Como a ferramenta de entrada pode não ter reproduzido digitação normal do Flutter Web, não foi possível atribuir a causa à aplicação; esse cartão não conta como aprovado. Continuam pendentes o teste com teclado normal, atalhos da visão geral, filtros e ações em lote, cópia online → local, revelação válida/reaberta, erro transitório e retentativa, escala móvel/desktop e os detalhes de contraste/foco/zoom. Nenhuma alteração foi feita no evento local.
+
+**Fase 10 — exportação manual:** o primeiro JSON baixado foi verificado localmente sem imprimir nem compartilhar o conteúdo. O relatório informou estado `pass`, quatro participantes ativos, quatro resultados/links, quatro participantes e destinatários únicos, zero autoatribuições, zero violações do grupo restrito, quatro links válidos e nenhum link inválido. A configuração foi identificada como capturada no sorteio, sem mudança posterior. A verificação estrutural não encontrou campos sensíveis nem nomes/telefones fictícios conhecidos; o arquivo continha apenas referências pseudônimas e a origem local do Emulator.
+
+Depois de revogar um único link fictício, uma segunda exportação informou estado `fail`, três links válidos, um inválido e nenhuma falha classificada como “não verificado”; o relatório não aprovou o caso parcial. Esses arquivos de teste permanecem na pasta Downloads e não foram adicionados ao repositório. A tela de confirmação avisou que a exportação contém os pares pseudonimizados e é sensível.
+
+**Pendência da Fase 10:** falta a execução manual com destinatários alternativos compartilhados, participantes inativos e nomes duplicados; conferir alteração após sorteio e revisão capturada; simular falha temporária da API/Firestore; e completar a reconciliação manual dos links. Os testes automatizados anteriores cobriram autorização/posse, erro temporário e lote de 200 participantes, mas não substituem esses casos manuais ainda previstos no roteiro.
+
+**Estado e retomada:** as duas fases permanecem parciais. O evento fictício continua no Emulator, com quatro participantes e um link revogado. Retomar em `http://127.0.0.1:8081/`, sem reutilizar qualquer dado de produção. Nesta validação não houve publicação, commit, push nem exclusão dos arquivos locais de auditoria.

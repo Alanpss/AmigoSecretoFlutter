@@ -846,7 +846,7 @@ Uma fase só é considerada concluída quando:
 
 ## 15. Fase 9 — Experiência online alinhada ao fluxo local
 
-**Situação:** autorizada pelo usuário em 2026-11-16; iniciada após o usuário confirmar que o sorteio corrigido passou no staging. Implementação em andamento; a validação de interface e os testes desta fase ainda estão pendentes.
+**Situação:** autorizada pelo usuário em 2026-11-16; implementação em andamento. Em 2026-12-02 houve validação manual parcial no Emulator (sorteio, quatro links, grupo restrito e token inválido); os critérios de responsividade, operações e edição ainda estão pendentes. A seção 80 de `docs/PROGRESSO.md` registra a evidência observada.
 
 **Objetivo:** manter os modos local e online disponíveis e separados, levando para o online os padrões de cadastro rápido e organização que funcionam melhor no evento local. Reduzir rolagem e edição repetitiva, deixar claro quem participa e quem recebe o link, e tornar a página individual de resultado mais compreensível.
 
@@ -899,7 +899,7 @@ Revelação: carregamento/erro seguro → saudação pessoal → resultado desta
 
 ## 16. Fase 10 — Relatório de auditoria do sorteio online
 
-**Situação:** autorizada pelo usuário em 2026-12-02. A Fase 9 continua parcialmente implementada e pendente de aceite; a autorização explícita desta nova entrega não marca a Fase 9 como concluída.
+**Situação:** autorizada pelo usuário em 2026-12-02. Em 2026-12-02 a exportação foi validada manualmente de forma parcial no Emulator: primeiro relatório aprovado e segunda exportação reprovada após revogação de um link. Cenários de destinatários compartilhados, inativos, nomes duplicados, alteração do rascunho e falha temporária continuam pendentes; consultar seção 80 de `docs/PROGRESSO.md`. A Fase 9 também permanece parcialmente validada.
 
 **Objetivo:** permitir que o organizador gere um arquivo para conferir um sorteio online de produção e compartilhar o relatório para análise, verificando cobertura, destinatários dos links, pares duplicados, restrições e disponibilidade dos links individuais.
 
