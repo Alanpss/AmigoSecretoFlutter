@@ -24,6 +24,7 @@ import '../domain/online_draw_audit_report.dart';
 import 'online_contact_quick_create_dialog.dart';
 import 'online_event_workspace.dart';
 import 'online_group_quick_create_dialog.dart';
+import 'online_recipient_picker_dialog.dart';
 
 class OnlineDrawPage extends ConsumerStatefulWidget {
   const OnlineDrawPage({super.key, this.draftId, this.sourceLocalEventId});
@@ -97,6 +98,7 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
       final savedRows = draft['participants'];
       if (savedRows is List && savedRows.isNotEmpty) {
         for (final row in _rows) {
+          _removeRowListeners(row);
           row.dispose();
         }
         _rows.clear();
@@ -129,6 +131,8 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
                   value['alternateRecipientPhoneE164'] as String? ??
                       (usesAlternate ? legacyPhone : ''),
                 )
+            ..alternateRecipientParticipantId =
+                value['alternateRecipientParticipantId'] as String?
             ..isActive = value['isActive'] as bool? ?? true;
           _rows.add(row);
         }
@@ -183,6 +187,7 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
           draft['needsPersonalDataConfirmation'] as bool? ?? false;
       _remoteEventMayExist = draft['remoteEventMayExist'] as bool? ?? false;
     }
+    _syncLinkedRecipientFields();
     _eventName.addListener(_scheduleDraftSave);
     _participantSearch.addListener(_refreshParticipantFilter);
     for (final row in _rows) {
@@ -236,6 +241,7 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
     if (confirmed != true || !mounted) return;
 
     for (final row in _rows) {
+      _removeRowListeners(row);
       row.dispose();
     }
     _rows.clear();
@@ -371,10 +377,46 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
   }
 
   void _addRowListeners(_ParticipantInput row) {
+    row.name.addListener(_syncLinkedRecipientFields);
     row.name.addListener(_scheduleDraftSave);
+    row.participantPhone.addListener(_syncLinkedRecipientFields);
     row.participantPhone.addListener(_scheduleDraftSave);
     row.alternateRecipientName.addListener(_scheduleDraftSave);
     row.alternateRecipientPhone.addListener(_scheduleDraftSave);
+  }
+
+  void _removeRowListeners(_ParticipantInput row) {
+    row.name.removeListener(_syncLinkedRecipientFields);
+    row.name.removeListener(_scheduleDraftSave);
+    row.participantPhone.removeListener(_syncLinkedRecipientFields);
+    row.participantPhone.removeListener(_scheduleDraftSave);
+    row.alternateRecipientName.removeListener(_scheduleDraftSave);
+    row.alternateRecipientPhone.removeListener(_scheduleDraftSave);
+  }
+
+  void _syncLinkedRecipientFields() {
+    for (final recipient in _rows) {
+      final linkedId = recipient.alternateRecipientParticipantId;
+      if (linkedId == null) continue;
+      _ParticipantInput? source;
+      for (final candidate in _rows) {
+        if (candidate.id == linkedId && candidate != recipient) {
+          source = candidate;
+          break;
+        }
+      }
+      if (source == null) {
+        recipient.alternateRecipientParticipantId = null;
+        continue;
+      }
+      if (recipient.alternateRecipientName.text != source.name.text) {
+        recipient.alternateRecipientName.text = source.name.text;
+      }
+      if (recipient.alternateRecipientPhone.text !=
+          source.participantPhone.text) {
+        recipient.alternateRecipientPhone.text = source.participantPhone.text;
+      }
+    }
   }
 
   void _refreshParticipantFilter() {
@@ -465,6 +507,9 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
               'usesAlternateRecipient': row.usesAlternateRecipient,
               'alternateRecipientName': row.alternateRecipientName.text,
               'alternateRecipientPhoneE164': row.alternateRecipientPhone.text,
+              if (row.alternateRecipientParticipantId != null)
+                'alternateRecipientParticipantId':
+                    row.alternateRecipientParticipantId,
               // Retain the old shape so previously shipped readers can still
               // understand drafts during rolling app updates.
               'recipientName': row.resolvedRecipientName,
@@ -513,10 +558,7 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
     _inputRevisionListenable.dispose();
     _participantFilterRevisionListenable.dispose();
     for (final row in _rows) {
-      row.name.removeListener(_scheduleDraftSave);
-      row.participantPhone.removeListener(_scheduleDraftSave);
-      row.alternateRecipientName.removeListener(_scheduleDraftSave);
-      row.alternateRecipientPhone.removeListener(_scheduleDraftSave);
+      _removeRowListeners(row);
       row.dispose();
     }
     for (final group in _groups) {
@@ -1093,13 +1135,58 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
   }
 
   Future<void> _chooseAlternateRecipient(_ParticipantInput row) async {
-    final person = await pickPerson(
-      context,
-      eventId: _draftEventId,
-      mode: PersonPickerMode.alternateRecipient,
+    final candidates = <OnlineRecipientCandidate>[
+      for (final participant in _rows)
+        if (participant != row && participant.name.text.trim().isNotEmpty)
+          OnlineRecipientCandidate(
+            name: participant.name.text.trim(),
+            phone: participant.participantPhone.text.trim(),
+            source: OnlineRecipientSource.eventParticipant,
+            participantId: participant.id,
+          ),
+    ];
+    final seenContacts = <String>{};
+    for (final participant in _rows) {
+      if (participant == row ||
+          !participant.usesAlternateRecipient ||
+          participant.alternateRecipientParticipantId != null) {
+        continue;
+      }
+      final name = participant.alternateRecipientName.text.trim();
+      if (name.isEmpty) continue;
+      final phone = participant.alternateRecipientPhone.text.trim();
+      if (seenContacts.add('${name.toLowerCase()}|$phone')) {
+        candidates.add(
+          OnlineRecipientCandidate(
+            name: name,
+            phone: phone,
+            source: OnlineRecipientSource.eventContact,
+          ),
+        );
+      }
+    }
+    try {
+      final people = await ref.read(personRepositoryProvider).getAll();
+      for (final person in people) {
+        if (person.displayName.trim().isEmpty) continue;
+        candidates.add(
+          OnlineRecipientCandidate(
+            name: person.displayName,
+            phone: person.phoneE164 ?? '',
+            source: OnlineRecipientSource.localContact,
+          ),
+        );
+      }
+    } catch (_) {
+      // Event participants remain selectable if the separate local registry fails.
+    }
+    if (!mounted) return;
+    final choice = await showDialog<OnlineRecipientCandidate>(
+      context: context,
+      builder: (context) => OnlineRecipientPickerDialog(candidates: candidates),
     );
-    if (person == null || !mounted) return;
-    if (person.displayName.trim().toLowerCase() ==
+    if (choice == null || !mounted) return;
+    if (choice.name.trim().toLowerCase() ==
         row.name.text.trim().toLowerCase()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1110,9 +1197,10 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
     }
     setState(() {
       row.usesAlternateRecipient = true;
-      row.alternateRecipientName.text = person.displayName;
+      row.alternateRecipientParticipantId = choice.participantId;
+      row.alternateRecipientName.text = choice.name;
       row.alternateRecipientPhone.text =
-          PhoneNumberInputFormatter.formatPhoneForInput(person.phoneE164 ?? '');
+          PhoneNumberInputFormatter.formatPhoneForInput(choice.phone);
     });
     _scheduleDraftSave();
   }
@@ -1134,6 +1222,7 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
     }
     setState(() {
       row.usesAlternateRecipient = true;
+      row.alternateRecipientParticipantId = null;
       row.alternateRecipientName.text = contact.name;
       row.alternateRecipientPhone.text =
           PhoneNumberInputFormatter.formatPhoneForInput(
@@ -1267,18 +1356,31 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
   }
 
   void _removeParticipant(_ParticipantInput row) {
-    row.name.removeListener(_scheduleDraftSave);
-    row.participantPhone.removeListener(_scheduleDraftSave);
-    row.alternateRecipientName.removeListener(_scheduleDraftSave);
-    row.alternateRecipientPhone.removeListener(_scheduleDraftSave);
+    _removeRowListeners(row);
     for (final group in _groups) {
       group.participantIds.remove(row.id);
+    }
+    var detachedRecipients = 0;
+    for (final recipient in _rows) {
+      if (recipient.alternateRecipientParticipantId == row.id) {
+        recipient.alternateRecipientParticipantId = null;
+        detachedRecipients++;
+      }
     }
     _selectedParticipantIds.remove(row.id);
     _rows.remove(row);
     row.dispose();
     setState(() {});
     _scheduleDraftSave();
+    if (detachedRecipients > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Um contato vinculado saiu do evento. Revise quem receberá o link.',
+          ),
+        ),
+      );
+    }
   }
 
   void _removeGroup(_OnlineGroupInput group) {
@@ -2288,6 +2390,7 @@ class _ParticipantInput {
   final participantPhone = TextEditingController();
   final alternateRecipientName = TextEditingController();
   final alternateRecipientPhone = TextEditingController();
+  String? alternateRecipientParticipantId;
   final nameScrollController = ScrollController(keepScrollOffset: false);
   final participantPhoneScrollController = ScrollController(
     keepScrollOffset: false,
@@ -2635,6 +2738,7 @@ class _OnlineParticipantCard extends StatelessWidget {
     final inputLabelStyle = theme.textTheme.bodyMedium?.copyWith(
       color: colorScheme.onSurfaceVariant,
     );
+    final linkedRecipient = row.alternateRecipientParticipantId != null;
     final summaryListenable = Listenable.merge([
       row.name,
       row.participantPhone,
@@ -2709,29 +2813,46 @@ class _OnlineParticipantCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          TextField(
-            controller: row.participantPhone,
-            scrollController: row.participantPhoneScrollController,
-            enabled: enabled,
-            style: inputTextStyle,
-            cursorColor: colorScheme.primary,
-            maxLines: 1,
-            expands: false,
-            keyboardType: TextInputType.phone,
-            inputFormatters: const [PhoneNumberInputFormatter()],
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: colorScheme.surfaceContainerLow,
-              labelStyle: inputLabelStyle,
-              hintStyle: inputLabelStyle,
-              labelText: 'Telefone do participante (opcional)',
-              hintText: '(11) 99999-9999',
-              helperText: 'DDD e número; para outro país, comece com +. Usado para enviar o link ao participante.',
-              prefixIcon: Icon(Icons.call_outlined),
-              isDense: true,
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 12,
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: row.participantPhone,
+                    scrollController: row.participantPhoneScrollController,
+                    enabled: enabled,
+                    style: inputTextStyle,
+                    cursorColor: colorScheme.primary,
+                    maxLines: 1,
+                    expands: false,
+                    keyboardType: TextInputType.phone,
+                    inputFormatters: const [PhoneNumberInputFormatter()],
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: colorScheme.surfaceContainerLow,
+                      labelStyle: inputLabelStyle,
+                      hintStyle: inputLabelStyle,
+                      labelText: 'Telefone do participante (opcional)',
+                      hintText: '(11) 99999-9999',
+                      prefixIcon: const Icon(Icons.call_outlined),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'DDD e número; para outro país, comece com +.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -2764,6 +2885,16 @@ class _OnlineParticipantCard extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+            if (linkedRecipient) ...[
+              Text(
+                'Vinculado a um participante deste evento. Nome e telefone acompanham as alterações no cadastro dele.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             Align(
               alignment: Alignment.centerLeft,
               child: ConstrainedBox(
@@ -2772,6 +2903,7 @@ class _OnlineParticipantCard extends StatelessWidget {
                   controller: row.alternateRecipientName,
                   scrollController: row.alternateNameScrollController,
                   enabled: enabled,
+                  readOnly: linkedRecipient,
                   style: inputTextStyle,
                   cursorColor: colorScheme.primary,
                   maxLines: 1,
@@ -2796,29 +2928,47 @@ class _OnlineParticipantCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            TextField(
-              controller: row.alternateRecipientPhone,
-              scrollController: row.alternatePhoneScrollController,
-              enabled: enabled,
-              style: inputTextStyle,
-              cursorColor: colorScheme.primary,
-              maxLines: 1,
-              expands: false,
-              keyboardType: TextInputType.phone,
-              inputFormatters: const [PhoneNumberInputFormatter()],
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: colorScheme.surfaceContainerLow,
-                labelStyle: inputLabelStyle,
-                hintStyle: inputLabelStyle,
-                labelText: 'WhatsApp do contato (opcional)',
-                hintText: '(11) 99999-9999',
-                helperText: 'DDD e número; para outro país, comece com +. Sem telefone, encaminhe manualmente.',
-                prefixIcon: Icon(Icons.call_outlined),
-                isDense: true,
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: row.alternateRecipientPhone,
+                      scrollController: row.alternatePhoneScrollController,
+                      enabled: enabled,
+                      readOnly: linkedRecipient,
+                      style: inputTextStyle,
+                      cursorColor: colorScheme.primary,
+                      maxLines: 1,
+                      expands: false,
+                      keyboardType: TextInputType.phone,
+                      inputFormatters: const [PhoneNumberInputFormatter()],
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: colorScheme.surfaceContainerLow,
+                        labelStyle: inputLabelStyle,
+                        hintStyle: inputLabelStyle,
+                        labelText: 'WhatsApp do contato (opcional)',
+                        hintText: '(11) 99999-9999',
+                        prefixIcon: const Icon(Icons.call_outlined),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Sem telefone, encaminhe o link manualmente.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

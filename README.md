@@ -31,7 +31,7 @@ O projeto dá atenção especial à integridade do sorteio: restrições de grup
 
 ### Em desenvolvimento
 
-- Exportação de auditoria online em JSON pseudonimizado, com conferência autenticada dos resultados e links. A implementação ainda não foi compilada nem validada nesta entrega; não usar em produção até concluir a validação.
+- Exportação de auditoria online em JSON pseudonimizado, com conferência autenticada dos resultados e links. A implementação compilou e passou pelos testes automatizados, mas ainda requer os cenários manuais das Fases 9 e 10 antes do aceite.
 - Investigar emojis exibidos como caracteres de substituição após o redirecionamento do link `wa.me`; nenhum envio real foi feito.
 
 O plano completo e os critérios de aceite estão em [`docs/PLANO_IMPLEMENTACAO.md`](docs/PLANO_IMPLEMENTACAO.md).
@@ -174,7 +174,7 @@ O workflow `.github/workflows/verify.yml` repete build/testes em PR e push para 
 
 No formulário online, os grupos são configurados separadamente dos eventos locais: escolha o tipo, marque os participantes e indique se a restrição está ativa. Após um sorteio, “Refazer sorteio e invalidar links atuais” pede confirmação e gera uma nova revisão; os links antigos deixam de funcionar. O organizador precisa entrar para gerenciar o evento, mas participantes abrem seus links sem login.
 
-Os dados e IDs acima são fictícios. O build Docker local sempre usa emuladores. Para autenticação Google real e staging, siga [`docs/DEPLOY.md`](docs/DEPLOY.md). Nunca use dados reais nos emuladores nem commite tokens ou chaves privadas. O ambiente público de staging não é produção; a publicação de produção não está autorizada.
+Os dados e IDs acima são fictícios. O build Docker local sempre usa emuladores. Para autenticação Google real e staging, siga [`docs/DEPLOY.md`](docs/DEPLOY.md). Nunca use dados reais nos emuladores nem commite tokens ou chaves privadas. O ambiente público de staging não é produção; a publicação de produção foi autorizada, mas ainda não tem destino e workflow configurados.
 
 ## Desenvolvimento assistido por IA
 
