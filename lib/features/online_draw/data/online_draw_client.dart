@@ -31,6 +31,42 @@ class OnlineResult {
   final String receiverName;
 }
 
+class OnlineAuditAssignment {
+  const OnlineAuditAssignment({
+    required this.participantId,
+    required this.receiverId,
+  });
+
+  final String participantId;
+  final String? receiverId;
+}
+
+class OnlineAuditLinkStatus {
+  const OnlineAuditLinkStatus({
+    required this.participantId,
+    required this.status,
+  });
+
+  final String participantId;
+  final String status;
+}
+
+class OnlineDrawAuditResult {
+  const OnlineDrawAuditResult({
+    required this.pairingRevision,
+    required this.serverLinkCount,
+    required this.unmatchedServerLinkCount,
+    required this.assignments,
+    required this.links,
+  });
+
+  final int pairingRevision;
+  final int serverLinkCount;
+  final int unmatchedServerLinkCount;
+  final List<OnlineAuditAssignment> assignments;
+  final List<OnlineAuditLinkStatus> links;
+}
+
 class OnlineDrawClient {
   OnlineDrawClient({
     required this.apiBaseUrl,
@@ -146,6 +182,127 @@ class OnlineDrawClient {
       participantName: value['participantName'] as String,
       receiverName: value['receiverName'] as String,
     );
+  }
+
+  Future<OnlineDrawAuditResult> auditDraw({
+    required String eventId,
+    required int pairingRevision,
+    required List<Map<String, String>> participants,
+    required List<Map<String, String>> links,
+  }) async {
+    final user = auth.currentUser;
+    if (user == null) throw const OnlineDrawAuthenticationException();
+    final String? idToken;
+    try {
+      idToken = await user.getIdToken();
+    } catch (_) {
+      throw const OnlineDrawAuthenticationException();
+    }
+    if (idToken == null || idToken.isEmpty) {
+      throw const OnlineDrawAuthenticationException();
+    }
+    final http.Response response;
+    try {
+      response = await _http
+          .post(
+            Uri.parse(
+              '$apiBaseUrl/v1/events/${Uri.encodeComponent(eventId)}/audit',
+            ),
+            headers: {
+              'content-type': 'application/json',
+              'authorization': 'Bearer $idToken',
+            },
+            body: jsonEncode({
+              'pairingRevision': pairingRevision,
+              'participants': participants,
+              'links': links,
+            }),
+          )
+          .timeout(const Duration(seconds: 60));
+    } on TimeoutException {
+      throw const OnlineDrawServiceUnavailableException();
+    } catch (_) {
+      throw const OnlineDrawServiceUnavailableException();
+    }
+    if (response.statusCode == 400) {
+      throw const OnlineDrawInvalidDataException();
+    }
+    if (response.statusCode == 401) {
+      throw const OnlineDrawAuthenticationException();
+    }
+    if (response.statusCode == 403) {
+      throw const OnlineDrawAccessException();
+    }
+    if (response.statusCode == 409) {
+      throw const OnlineDrawConflictException();
+    }
+    if (response.statusCode >= 500) {
+      throw const OnlineDrawServerException();
+    }
+    if (response.statusCode != 200) {
+      throw const OnlineDrawClientException();
+    }
+    final data = jsonDecode(response.body);
+    if (data is! Map<String, dynamic> ||
+        data['pairingRevision'] is! int ||
+        data['serverLinkCount'] is! int ||
+        data['unmatchedServerLinkCount'] is! int ||
+        data['assignments'] is! List ||
+        data['links'] is! List) {
+      throw const OnlineDrawClientException();
+    }
+    return OnlineDrawAuditResult(
+      pairingRevision: data['pairingRevision'] as int,
+      serverLinkCount: data['serverLinkCount'] as int,
+      unmatchedServerLinkCount: data['unmatchedServerLinkCount'] as int,
+      assignments: [
+        for (final item in data['assignments'] as List)
+          if (item is Map<String, dynamic> &&
+              item['participantId'] is String &&
+              (item['receiverId'] == null || item['receiverId'] is String))
+            OnlineAuditAssignment(
+              participantId: item['participantId'] as String,
+              receiverId: item['receiverId'] as String?,
+            )
+          else
+            throw const OnlineDrawClientException(),
+      ],
+      links: [
+        for (final item in data['links'] as List)
+          if (item is Map<String, dynamic> &&
+              item['participantId'] is String &&
+              item['status'] is String)
+            OnlineAuditLinkStatus(
+              participantId: item['participantId'] as String,
+              status: item['status'] as String,
+            )
+          else
+            throw const OnlineDrawClientException(),
+      ],
+    );
+  }
+
+  Future<String> checkHosting(List<String> linkUrls) async {
+    final uris = linkUrls.map(Uri.tryParse).whereType<Uri>().toList();
+    if (uris.isEmpty ||
+        uris.any(
+          (uri) =>
+              !const {'http', 'https'}.contains(uri.scheme) || uri.host.isEmpty,
+        )) {
+      return 'invalid_url';
+    }
+    final origins = uris.map((uri) => uri.origin).toSet();
+    if (origins.length != 1) return 'multiple_origins';
+    try {
+      final response = await _http
+          .get(Uri.parse(origins.single))
+          .timeout(const Duration(seconds: 10));
+      return response.statusCode >= 200 && response.statusCode < 300
+          ? 'reachable'
+          : 'unavailable';
+    } catch (_) {
+      return 'not_verified';
+    }
   }
 
   Future<void> revoke({required String eventId, required String token}) async {

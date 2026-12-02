@@ -2,7 +2,7 @@
 
 Aplicativo Flutter para organizar eventos de amigo secreto, gerenciar participantes e grupos e realizar sorteios que respeitam todas as restrições configuradas.
 
-> **Estado:** Fases 1–7 aceitas pelo usuário; Fase 8 (Docker e automação de publicação) em implementação. O login Google real foi validado localmente no projeto `amigo-secreto-blacks`. O projeto separado `amigo-secreto-oculto` está publicado em staging no Firebase Hosting, com API no Cloud Run e regras do Firestore. Ainda falta validar manualmente o login e o fluxo online completo nesse domínio. Consulte [`docs/PROGRESSO.md`](docs/PROGRESSO.md) para o estado atual.
+> **Estado:** Fases 1–8 aceitas. A Fase 9, de experiência online, continua pendente de validação manual e aceite. A Fase 10, de auditoria pseudonimizada de sorteios online, está autorizada e parcialmente implementada; ainda requer validação antes de uso. O ambiente de staging está publicado em Firebase Hosting e Cloud Run. Consulte [`docs/PROGRESSO.md`](docs/PROGRESSO.md) para o estado real.
 
 ## Descrição para o GitHub
 
@@ -31,6 +31,7 @@ O projeto dá atenção especial à integridade do sorteio: restrições de grup
 
 ### Em desenvolvimento
 
+- Exportação de auditoria online em JSON pseudonimizado, com conferência autenticada dos resultados e links. A implementação ainda não foi compilada nem validada nesta entrega; não usar em produção até concluir a validação.
 - Investigar emojis exibidos como caracteres de substituição após o redirecionamento do link `wa.me`; nenhum envio real foi feito.
 
 O plano completo e os critérios de aceite estão em [`docs/PLANO_IMPLEMENTACAO.md`](docs/PLANO_IMPLEMENTACAO.md).
@@ -202,6 +203,7 @@ O aplicativo **não usa IA durante a execução**. Ferramentas de IA são usadas
 ## Privacidade e limitações
 
 - Eventos locais ficam no navegador. No modo online, o servidor guarda resultados e hashes de links; os vários rascunhos de participantes e links gerados ficam localmente no mesmo navegador para retomada e não entram no backup local. Limpar os dados do site ou trocar a origem pode remover o acesso local. O organizador ou qualquer pessoa que obtenha um link bearer ainda poderá abrir aquele resultado.
+- O relatório de auditoria online exporta pares usando referências pseudônimas e pode incluir somente o domínio público dos links, sem nomes, telefones, URLs individuais ou tokens. Ainda é um arquivo sensível porque revela todos os pares.
 - O armazenamento Web não é criptografado. Limpar os dados do navegador ou mudar de origem pode remover o acesso aos eventos.
 - Telefones, responsáveis e resultados são dados pessoais. Use dados fictícios em desenvolvimento e guarde backups não criptografados em locais seguros.
 - Abrir o WhatsApp não comprova envio, entrega ou leitura. O projeto não automatiza o WhatsApp.

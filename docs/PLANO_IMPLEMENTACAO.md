@@ -26,6 +26,7 @@ Este documento é a fonte de verdade para a **sequência de implementação**, o
 | 7 | Cópia e gestão de eventos online | Conversão local ↔ online e vários eventos online independentes, persistidos e reabríveis | Fase 6 aceita; autorização “pode iniciar a próxima fase” em 2026-11-12; ampliação pedida em 2026-11-12 | Aceita pelo usuário em 2026-11-12 |
 | 8 | Ambiente Docker e automação de publicação | Compose local para Web/API/Emulators e pipeline preparado para Firebase Hosting e Cloud Run | Fase 7 aceita e commitada; autorização do usuário em 2026-11-12 | Aceita pelo usuário em 2026-11-16 após confirmar que o sorteio corrigido funcionou no staging |
 | 9 | Experiência online alinhada ao fluxo local | Visão geral do evento online, cadastro compacto com relações rápidas, destinatário próprio por padrão e página de resultado mais clara | Fase 8 validada no staging; autorização explícita do usuário em 2026-11-16 | Em implementação; verificação visual e testes pendentes |
+| 10 | Auditoria do sorteio online | Relatório JSON pseudonimizado com conferência autenticada dos pares, configuração, grupos e links | Autorização explícita do usuário em 2026-12-02 | Autorizada; implementação parcial, validação pendente; não publicar sem autorização |
 
 ## 3. Fase 0 — Planejamento (concluída)
 
@@ -893,3 +894,36 @@ Revelação: carregamento/erro seguro → saudação pessoal → resultado desta
 - `dart format`, `flutter analyze`, testes Flutter e fluxo no Emulator passam; a verificação visual é feita em Chrome móvel e desktop com dados fictícios. Nenhuma mensagem real é enviada.
 
 **Limites:** não remover o modo local; não adicionar contatos ou grupos online a um cadastro compartilhado sem avaliar a privacidade e o escopo de cópia já definido; não alterar a regra de links bearer nem expor resultados ao organizador; não mudar a experiência do WhatsApp; não publicar em staging ou produção sem autorização correspondente.
+
+---
+
+## 16. Fase 10 — Relatório de auditoria do sorteio online
+
+**Situação:** autorizada pelo usuário em 2026-12-02. A Fase 9 continua parcialmente implementada e pendente de aceite; a autorização explícita desta nova entrega não marca a Fase 9 como concluída.
+
+**Objetivo:** permitir que o organizador gere um arquivo para conferir um sorteio online de produção e compartilhar o relatório para análise, verificando cobertura, destinatários dos links, pares duplicados, restrições e disponibilidade dos links individuais.
+
+**Privacidade por padrão:** exportar um relatório de auditoria com referências pseudônimas de participantes/contatos, pares codificados por referência, configuração de grupos necessária à validação e estado verificado de cada link. Não incluir telefones, URLs bearer, tokens, credenciais, IDs de conta ou nomes reais. A checagem de link deve ocorrer no serviço usando os links já disponíveis ao organizador, sem salvar ou devolver tokens no arquivo. O arquivo ainda contém a estrutura e os pares do sorteio e deve ser tratado como sensível; a interface deve avisar isso antes do download.
+
+**Escopo proposto:**
+
+1. Adicionar ação autenticada “Exportar relatório de auditoria” na área de revisão/links do evento online já sorteado.
+2. Validar a revisão do sorteio contra a revisão atual do rascunho. Se os dados mudaram, explicar que o relatório corresponde ao sorteio anterior e exigir confirmação/identificação clara da revisão.
+3. Gerar relatório JSON versionado, preferencialmente com referências determinísticas dentro do arquivo (`P001`, `P002`; contatos alternativos `C001` etc.), sem dados pessoais identificáveis ou tokens bearer.
+4. Incluir todos os participantes ativos e inativos com situação e destinatário esperado (próprio/alternativo), resultados como referência participante→participante, grupos/membros/restrições, resumo de cobertura e unicidade, violações de restrição e estado da validação dos links (válido, revogado/inválido ou não verificável por falha temporária).
+5. Verificar se cada participante ativo tem exatamente um resultado e link, se cada participante ativo aparece uma vez como destinatário, se nenhum par é proibido por grupo ativo e se cada link permanece válido. Erro de rede deve ser apresentado como “não verificado”, nunca como link inválido.
+6. Manter o relatório restrito ao organizador autenticado que possui o evento. O fluxo público de revelação segue individual; o arquivo de auditoria não deve ser servido por uma URL pública.
+7. Cobrir duplicidade de nomes, revisão desatualizada, responsável/telefone ausente, link revogado, falha parcial de rede, evento com até 200 participantes e ausência de tokens/telefones/nomes no arquivo.
+
+**Critérios de aceite propostos:**
+
+- O organizador autenticado consegue baixar o relatório somente para um evento seu e já sorteado.
+- O relatório permite conferir cobertura, destinatário do link, pares únicos, restrições de grupo e situação dos links com dados de referência, sem depender de nomes ou telefones reais.
+- Resultados podem ser reconciliados por referências estáveis dentro do mesmo arquivo; nomes iguais não são tratados como a mesma pessoa.
+- Links bearer, tokens, telefones, credenciais e nomes reais não aparecem no arquivo nem em logs/erros.
+- Links revogados são reportados como indisponíveis e falhas de rede como não verificadas; nenhuma falha parcial é apresentada como aprovação completa.
+- Mudança de dados após o sorteio não é ocultada; revisão auditada e revisão atual ficam distintas.
+- Testes Dart/Flutter cobrem a geração e validação do relatório, API autenticada, posse do evento, 200 participantes e todos os casos de privacidade acima.
+- A validação manual usa evento fictício em staging ou Emulator, incluindo a tentativa de abrir a ação sem autenticação; nenhum resultado real ou link bearer é enviado durante testes.
+
+**Portão:** o usuário autorizou explicitamente esta implementação em 2026-12-02. Manter a pendência da Fase 9 registrada separadamente; verificar localmente antes de qualquer publicação. Não fazer deploy de staging ou produção sem autorização específica.

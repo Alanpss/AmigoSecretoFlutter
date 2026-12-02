@@ -52,6 +52,7 @@ class StoredDrawResult {
     required this.pairingRevision,
     required this.participantId,
     required this.participantName,
+    this.receiverId,
     required this.receiverName,
   });
 
@@ -59,7 +60,89 @@ class StoredDrawResult {
   final int pairingRevision;
   final String participantId;
   final String participantName;
+  final String? receiverId;
   final String receiverName;
+}
+
+class OnlineAuditParticipant {
+  const OnlineAuditParticipant({required this.id, required this.name});
+
+  final String id;
+  final String name;
+}
+
+class OnlineAuditLink {
+  const OnlineAuditLink({required this.participantId, required this.token});
+
+  final String participantId;
+  final String token;
+}
+
+class StoredAuditLinkLookup {
+  const StoredAuditLinkLookup({
+    required this.tokenHash,
+    required this.status,
+    this.result,
+  });
+
+  final String tokenHash;
+  final String status;
+  final StoredDrawResult? result;
+}
+
+class OnlineDrawAuditSnapshot {
+  const OnlineDrawAuditSnapshot({
+    required this.pairingRevision,
+    required this.linkHashes,
+    required this.lookups,
+  });
+
+  final int pairingRevision;
+  final Set<String> linkHashes;
+  final List<StoredAuditLinkLookup> lookups;
+}
+
+abstract interface class OnlineDrawAuditStore {
+  Future<OnlineDrawAuditSnapshot?> loadAuditSnapshot({
+    required String eventId,
+    required String ownerUid,
+  });
+}
+
+class OnlineDrawAuditAssignment {
+  const OnlineDrawAuditAssignment({
+    required this.participantId,
+    required this.receiverId,
+  });
+
+  final String participantId;
+  final String? receiverId;
+}
+
+class OnlineDrawAuditLinkStatus {
+  const OnlineDrawAuditLinkStatus({
+    required this.participantId,
+    required this.status,
+  });
+
+  final String participantId;
+  final String status;
+}
+
+class OnlineDrawAudit {
+  const OnlineDrawAudit({
+    required this.pairingRevision,
+    required this.assignments,
+    required this.links,
+    required this.serverLinkCount,
+    required this.unmatchedServerLinkCount,
+  });
+
+  final int pairingRevision;
+  final List<OnlineDrawAuditAssignment> assignments;
+  final List<OnlineDrawAuditLinkStatus> links;
+  final int serverLinkCount;
+  final int unmatchedServerLinkCount;
 }
 
 abstract interface class OnlineDrawStore {
@@ -153,6 +236,7 @@ class OnlineDrawService {
         pairingRevision: pairingRevision,
         participantId: participant.id,
         participantName: participant.name,
+        receiverId: receiver.id,
         receiverName: receiver.name,
       );
       links.add(
@@ -172,6 +256,92 @@ class OnlineDrawService {
       resultsByTokenHash: resultsByTokenHash,
     );
     return List.unmodifiable(links);
+  }
+
+  Future<OnlineDrawAudit> auditDraw({
+    required String eventId,
+    required String ownerUid,
+    required int pairingRevision,
+    required List<OnlineAuditParticipant> participants,
+    required List<OnlineAuditLink> links,
+  }) async {
+    if (_store is! OnlineDrawAuditStore) {
+      throw const OnlineDrawAuditUnavailableException();
+    }
+    final snapshot = await (_store as OnlineDrawAuditStore).loadAuditSnapshot(
+      eventId: eventId,
+      ownerUid: ownerUid,
+    );
+    if (snapshot == null) throw const OnlineDrawAccessException();
+    if (snapshot.pairingRevision != pairingRevision) {
+      throw const OnlineDrawConflictException();
+    }
+
+    final namesToIds = <String, List<String>>{};
+    for (final participant in participants) {
+      namesToIds.putIfAbsent(participant.name, () => []).add(participant.id);
+    }
+
+    final lookupsByHash = {
+      for (final lookup in snapshot.lookups) lookup.tokenHash: lookup,
+    };
+    final assignments = <OnlineDrawAuditAssignment>[];
+    for (final lookup in snapshot.lookups) {
+      final result = lookup.result;
+      if (lookup.status != 'found' ||
+          result == null ||
+          result.pairingRevision != pairingRevision) {
+        continue;
+      }
+      String? receiverId = result.receiverId;
+      if (receiverId == null) {
+        final matches = namesToIds[result.receiverName];
+        if (matches?.length == 1) receiverId = matches!.single;
+      }
+      assignments.add(
+        OnlineDrawAuditAssignment(
+          participantId: result.participantId,
+          receiverId: receiverId,
+        ),
+      );
+    }
+
+    final linkStatuses = <OnlineDrawAuditLinkStatus>[];
+    for (final link in links) {
+      final hash = _tokenHash(link.token);
+      final lookup = lookupsByHash[hash];
+      final result = lookup?.result;
+      final status = switch (lookup?.status) {
+        null => 'not_in_event',
+        'unverified' => 'not_verified',
+        'missing' => 'missing_or_revoked',
+        'found'
+            when result != null &&
+                result.eventId == eventId &&
+                result.pairingRevision == pairingRevision &&
+                result.participantId == link.participantId =>
+          'valid',
+        'found' => 'wrong_event_revision_or_participant',
+        _ => 'not_verified',
+      };
+      linkStatuses.add(
+        OnlineDrawAuditLinkStatus(
+          participantId: link.participantId,
+          status: status,
+        ),
+      );
+    }
+
+    final requestedHashes = links.map((link) => _tokenHash(link.token)).toSet();
+    return OnlineDrawAudit(
+      pairingRevision: snapshot.pairingRevision,
+      assignments: List.unmodifiable(assignments),
+      links: List.unmodifiable(linkStatuses),
+      serverLinkCount: snapshot.linkHashes.length,
+      unmatchedServerLinkCount: snapshot.linkHashes
+          .difference(requestedHashes)
+          .length,
+    );
   }
 
   Future<RevealedDrawResult?> reveal(String token) async {
@@ -226,3 +396,14 @@ class OnlineDrawImpossibleException implements Exception {
 class OnlineDrawConflictException implements Exception {
   const OnlineDrawConflictException();
 }
+
+class OnlineDrawAuditUnavailableException implements Exception {
+  const OnlineDrawAuditUnavailableException();
+}
+
+class OnlineDrawAccessException implements Exception {
+  const OnlineDrawAccessException();
+}
+
+String _tokenHash(String token) =>
+    sha256.convert(utf8.encode(token)).toString();

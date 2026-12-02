@@ -14,7 +14,7 @@ O aplicativo deve ser simples para quem não tem conhecimento técnico: formulá
 - **Responsável:** pessoa que recebe a mensagem no lugar do participante. Pode participar ou não do sorteio. O resultado continua pertencendo ao participante.
 - **Convidado sem celular:** participa normalmente do sorteio; a entrega é feita pelo responsável ou manualmente.
 
-No modo local, o organizador pode acessar todos os resultados. No modo online, a interface do organizador não recebe os pares. Os links são bearer: qualquer pessoa que obtenha um link pode abri-lo, inclusive o organizador; administradores técnicos do serviço podem ter acesso à infraestrutura.
+No modo local, o organizador pode acessar todos os resultados. No modo online, a tela normal do organizador não exibe os pares; uma ação explícita de auditoria, autenticada e restrita ao proprietário, monta um arquivo pseudonimizado que revela os pares e deve ser tratado como confidencial. Os links são bearer: qualquer pessoa que obtenha um link pode abri-lo, inclusive o organizador; administradores técnicos do serviço podem ter acesso à infraestrutura.
 
 ## 3. Escopo do MVP
 

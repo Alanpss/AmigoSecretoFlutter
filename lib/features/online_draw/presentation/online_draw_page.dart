@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -10,12 +12,15 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../app/providers.dart';
 import '../../../shared/utils/br_format.dart';
 import '../../../shared/utils/phone_input_formatter.dart';
+import '../../backup/data/backup_service.dart';
 import '../../groups/domain/group.dart';
+import '../../participants/domain/phone_number.dart';
 import '../../participants/presentation/widgets/person_picker_dialog.dart';
 import '../data/firebase_configuration.dart';
 import '../data/online_draw_client.dart';
 import '../data/online_draw_draft_repository.dart';
 import '../data/online_draft_local_copy_repository.dart';
+import '../domain/online_draw_audit_report.dart';
 import 'online_contact_quick_create_dialog.dart';
 import 'online_event_workspace.dart';
 import 'online_group_quick_create_dialog.dart';
@@ -39,6 +44,8 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
   _ParticipantStatusFilter _participantFilter = _ParticipantStatusFilter.all;
   final _draftEventId = const Uuid().v4();
   List<OnlineLink> _links = [];
+  Map<String, Object?>? _drawSnapshot;
+  String? _drawSnapshotSource;
   final _revokedLinks = <String>{};
   String? _createdEventId;
   int _pairingRevision = 0;
@@ -159,6 +166,12 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
               ),
         ];
       }
+      final savedAuditSnapshot = draft['drawSnapshot'];
+      if (savedAuditSnapshot is Map) {
+        _drawSnapshot = Map<String, Object?>.from(savedAuditSnapshot);
+        _drawSnapshotSource =
+            draft['drawSnapshotSource'] as String? ?? 'captured_at_draw';
+      }
       final revoked = draft['revokedUrls'];
       if (revoked is List) _revokedLinks.addAll(revoked.whereType<String>());
       _createdEventId = draft['eventId'] as String?;
@@ -267,6 +280,8 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
     }
     _eventName.text = event.name;
     _links = [];
+    _drawSnapshot = null;
+    _drawSnapshotSource = null;
     _createdEventId = null;
     _pairingRevision = 0;
     _revokedLinks.clear();
@@ -427,6 +442,9 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
         'eventName': _eventName.text,
         'pairingRevision': _pairingRevision,
         'drawNeedsRefresh': _drawNeedsRefresh,
+        if (_drawSnapshot != null) 'drawSnapshot': _drawSnapshot,
+        if (_drawSnapshotSource != null)
+          'drawSnapshotSource': _drawSnapshotSource,
         'needsPersonalDataConfirmation': _needsPersonalDataConfirmation,
         'groups': [
           for (final group in _groups)
@@ -639,6 +657,7 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
         'isEnabled': group.restrictionEnabled,
       });
     }
+    final auditSnapshotForDraw = _captureDrawSnapshot();
     setState(() {
       _busy = true;
       _error = null;
@@ -661,6 +680,8 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
       if (mounted) {
         setState(() {
           _links = links;
+          _drawSnapshot = auditSnapshotForDraw;
+          _drawSnapshotSource = 'captured_at_draw';
           _createdEventId = eventId;
           _pairingRevision = nextRevision;
           _revokedLinks.clear();
@@ -741,6 +762,226 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
         });
       }
     }
+  }
+
+  Map<String, Object?> _captureDrawSnapshot() => {
+    'participants': [
+      for (final row in _rows)
+        {
+          'id': row.id,
+          'name': row.name.text.trim(),
+          'isActive': row.isActive,
+          'usesAlternateRecipient': row.usesAlternateRecipient,
+          'recipientName': row.resolvedRecipientName,
+          'recipientPhoneE164': _normalizeAuditPhone(
+            row.resolvedRecipientPhone,
+          ),
+          'alternateRecipientName': row.alternateRecipientName.text.trim(),
+        },
+    ],
+    'groups': [
+      for (final group in _groups)
+        {
+          'id': group.id,
+          'name': group.name.text.trim(),
+          'type': group.type.storageValue,
+          'restrictionEnabled': group.restrictionEnabled,
+          'participantIds': group.participantIds.toList(growable: false),
+        },
+    ],
+  };
+
+  static String _normalizeAuditPhone(String value) {
+    if (value.trim().isEmpty) return '';
+    final parsed = parsePhoneNumber(value);
+    return parsed.isValid ? parsed.e164 ?? '' : '';
+  }
+
+  static String? _tokenFromRevealUrl(String value) {
+    final uri = Uri.tryParse(value);
+    final isLocalHttp =
+        uri != null &&
+        uri.scheme == 'http' &&
+        const {'localhost', '127.0.0.1', '::1'}.contains(uri.host);
+    if (uri == null ||
+        (uri.scheme != 'https' && !isLocalHttp) ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.query.isNotEmpty ||
+        (uri.path.isNotEmpty && uri.path != '/')) {
+      return null;
+    }
+    final segments = uri.fragment
+        .split('/')
+        .where((segment) => segment.isNotEmpty)
+        .toList(growable: false);
+    if (segments.length != 2 ||
+        segments.first != 'reveal' ||
+        segments.last.length < 32) {
+      return null;
+    }
+    return segments.last;
+  }
+
+  Future<void> _exportAuditReport() async {
+    if (_busy || _links.isEmpty || _createdEventId == null) return;
+    if (_drawSnapshot == null && _drawNeedsRefresh) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Este sorteio antigo não tem um snapshot e os dados mudaram. '
+            'Refaça o sorteio para auditar participantes e grupos corretamente.',
+          ),
+        ),
+      );
+      return;
+    }
+    final reconstructedSnapshot = _drawSnapshot == null;
+    final snapshot = _drawSnapshot ?? _captureDrawSnapshot();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Exportar auditoria do sorteio?'),
+        content: Text(
+          [
+            'O JSON inclui os pares do sorteio e os representa por códigos, '
+                'sem nomes, telefones, links individuais ou tokens. Ele inclui '
+                'apenas o domínio público usado nos links.',
+            if (_drawNeedsRefresh)
+              'Os dados atuais mudaram após o sorteio. Este relatório '
+                  'corresponde à revisão $_pairingRevision e marcará essa '
+                  'diferença para análise.',
+            'O arquivo continua sensível: compartilhe apenas com quem deve '
+                'analisar os resultados.',
+          ].join('\n\n'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(context, true),
+            icon: const Icon(Icons.download_outlined),
+            label: const Text('Exportar relatório'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final apiBaseUrl = const String.fromEnvironment(
+        'ONLINE_DRAW_API_BASE_URL',
+      ).replaceFirst(RegExp(r'/$'), '');
+      if (apiBaseUrl.isEmpty) {
+        throw const OnlineDrawServiceUnavailableException();
+      }
+      final participants = (snapshot['participants'] as List)
+          .whereType<Map>()
+          .map((value) => Map<String, Object?>.from(value))
+          .where((value) => value['isActive'] == true)
+          .map(
+            (value) => <String, String>{
+              'id': value['id']! as String,
+              'name': value['name']! as String,
+            },
+          )
+          .toList(growable: false);
+      final reportLinks = <Map<String, String>>[];
+      for (final link in _links) {
+        final token = _tokenFromRevealUrl(link.url);
+        if (token != null) {
+          reportLinks.add({
+            'participantId': link.participantId,
+            'token': token,
+          });
+        }
+      }
+      final client = OnlineDrawClient(
+        apiBaseUrl: apiBaseUrl,
+        auth: FirebaseAuth.instance,
+      );
+      final serverAudit = await client.auditDraw(
+        eventId: _createdEventId!,
+        pairingRevision: _pairingRevision,
+        participants: participants,
+        links: reportLinks,
+      );
+      final hostingStatus = await client.checkHosting(
+        _links.map((link) => link.url).toList(growable: false),
+      );
+      final report = const OnlineDrawAuditReportBuilder().build(
+        snapshot: snapshot,
+        localLinks: _links,
+        serverAudit: serverAudit,
+        pairingRevision: _pairingRevision,
+        snapshotSource: reconstructedSnapshot
+            ? 'reconstructed_from_legacy_draft'
+            : _drawSnapshotSource ?? 'unknown',
+        currentDraftChangedSinceDraw: _drawNeedsRefresh,
+        hostingStatus: hostingStatus,
+      );
+      if (reconstructedSnapshot) {
+        setState(() {
+          _drawSnapshot = snapshot;
+          _drawSnapshotSource = 'reconstructed_from_legacy_draft';
+        });
+        await _saveDraft();
+      }
+      final jsonBytes = Uint8List.fromList(
+        utf8.encode('${const JsonEncoder.withIndent('  ').convert(report)}\n'),
+      );
+      final date = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+      final saveResult = await ref
+          .read(backupFileServiceProvider)
+          .save(
+            fileName: 'amigo-secreto-auditoria-online-$date.json',
+            bytes: jsonBytes,
+          );
+      if (!mounted) return;
+      final message = switch (saveResult) {
+        BackupSaveResult.cancelled =>
+          'Exportação cancelada. Nenhum arquivo foi salvo.',
+        BackupSaveResult.downloadStarted => 'Relatório iniciado. Confira os downloads; o arquivo contém pares do sorteio.',
+        BackupSaveResult.saved =>
+          'Relatório de auditoria exportado. Guarde-o em local seguro.',
+      };
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } on OnlineDrawAuthenticationException {
+      _showAuditError('Entre com Google para exportar este relatório.');
+    } on OnlineDrawAccessException {
+      _showAuditError('Esta conta não tem acesso ao evento auditado.');
+    } on OnlineDrawConflictException {
+      _showAuditError(
+        'A revisão do sorteio mudou no servidor. Reabra o evento e tente novamente.',
+      );
+    } on OnlineDrawServiceUnavailableException {
+      _showAuditError(
+        'Não foi possível verificar o sorteio agora. Confira a conexão e tente novamente.',
+      );
+    } on OnlineDrawServerException {
+      _showAuditError(
+        'O serviço não conseguiu concluir a auditoria. Nenhum relatório foi aprovado.',
+      );
+    } catch (_) {
+      _showAuditError(
+        'Não foi possível gerar o relatório. Os dados e links do evento permanecem como estavam.',
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _showAuditError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _confirmAndCreateDraw() async {
@@ -1764,10 +2005,7 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: 640,
-                    maxHeight: 88,
-                  ),
+                  constraints: const BoxConstraints(maxWidth: 640),
                   child: TextField(
                     controller: group.name,
                     enabled: _draftReady,
@@ -1943,34 +2181,51 @@ class _OnlineDrawPageState extends ConsumerState<OnlineDrawPage> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(18),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    Icons.link,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Links individuais',
-                          style: Theme.of(context).textTheme.titleMedium,
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.link,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Links individuais',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            Text(
+                              'Confira o participante e o destinatário. Encaminhe manualmente pelo WhatsApp.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
                         ),
-                        Text(
-                          'Confira o participante e o destinatário. Encaminhe manualmente pelo WhatsApp.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  OutlinedButton.icon(
-                    onPressed: !_draftReady || _busy
-                        ? null
-                        : _confirmAndCreateDraw,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Refazer'),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : _exportAuditReport,
+                        icon: const Icon(Icons.fact_check_outlined),
+                        label: const Text('Exportar auditoria'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: !_draftReady || _busy
+                            ? null
+                            : _confirmAndCreateDraw,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Refazer sorteio'),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -2033,6 +2288,16 @@ class _ParticipantInput {
   final participantPhone = TextEditingController();
   final alternateRecipientName = TextEditingController();
   final alternateRecipientPhone = TextEditingController();
+  final nameScrollController = ScrollController(keepScrollOffset: false);
+  final participantPhoneScrollController = ScrollController(
+    keepScrollOffset: false,
+  );
+  final alternateNameScrollController = ScrollController(
+    keepScrollOffset: false,
+  );
+  final alternatePhoneScrollController = ScrollController(
+    keepScrollOffset: false,
+  );
   bool usesAlternateRecipient = false;
   bool isActive = true;
 
@@ -2049,6 +2314,10 @@ class _ParticipantInput {
     participantPhone.dispose();
     alternateRecipientName.dispose();
     alternateRecipientPhone.dispose();
+    nameScrollController.dispose();
+    participantPhoneScrollController.dispose();
+    alternateNameScrollController.dispose();
+    alternatePhoneScrollController.dispose();
   }
 }
 
@@ -2357,6 +2626,15 @@ class _OnlineParticipantCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final inputTextStyle = theme.textTheme.bodyLarge?.copyWith(
+      color: colorScheme.onSurface,
+      backgroundColor: Colors.transparent,
+    );
+    final inputLabelStyle = theme.textTheme.bodyMedium?.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    );
     final summaryListenable = Listenable.merge([
       row.name,
       row.participantPhone,
@@ -2402,15 +2680,22 @@ class _OnlineParticipantCard extends StatelessWidget {
           Align(
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640, maxHeight: 88),
+              constraints: const BoxConstraints(maxWidth: 640),
               child: TextField(
                 controller: row.name,
+                scrollController: row.nameScrollController,
                 enabled: enabled,
+                style: inputTextStyle,
+                cursorColor: colorScheme.primary,
                 maxLines: 1,
                 expands: false,
                 textCapitalization: TextCapitalization.words,
                 maxLength: 120,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: colorScheme.surfaceContainerLow,
+                  labelStyle: inputLabelStyle,
+                  hintStyle: inputLabelStyle,
                   labelText: 'Nome do participante',
                   prefixIcon: Icon(Icons.person_outline),
                   isDense: true,
@@ -2424,20 +2709,29 @@ class _OnlineParticipantCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 96),
-            child: TextField(
-              controller: row.participantPhone,
-              enabled: enabled,
-              maxLines: 1,
-              expands: false,
-              keyboardType: TextInputType.phone,
-              inputFormatters: const [PhoneNumberInputFormatter()],
-              decoration: const InputDecoration(
-                labelText: 'Telefone do participante (opcional)',
-                hintText: '(11) 99999-9999',
-                helperText: 'DDD e número; para outro país, comece com +. Usado para enviar o link ao participante.',
-                prefixIcon: Icon(Icons.call_outlined),
+          TextField(
+            controller: row.participantPhone,
+            scrollController: row.participantPhoneScrollController,
+            enabled: enabled,
+            style: inputTextStyle,
+            cursorColor: colorScheme.primary,
+            maxLines: 1,
+            expands: false,
+            keyboardType: TextInputType.phone,
+            inputFormatters: const [PhoneNumberInputFormatter()],
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: colorScheme.surfaceContainerLow,
+              labelStyle: inputLabelStyle,
+              hintStyle: inputLabelStyle,
+              labelText: 'Telefone do participante (opcional)',
+              hintText: '(11) 99999-9999',
+              helperText: 'DDD e número; para outro país, comece com +. Usado para enviar o link ao participante.',
+              prefixIcon: Icon(Icons.call_outlined),
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
               ),
             ),
           ),
@@ -2473,15 +2767,22 @@ class _OnlineParticipantCard extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640, maxHeight: 88),
+                constraints: const BoxConstraints(maxWidth: 640),
                 child: TextField(
                   controller: row.alternateRecipientName,
+                  scrollController: row.alternateNameScrollController,
                   enabled: enabled,
+                  style: inputTextStyle,
+                  cursorColor: colorScheme.primary,
                   maxLines: 1,
                   expands: false,
                   textCapitalization: TextCapitalization.words,
                   maxLength: 120,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: colorScheme.surfaceContainerLow,
+                    labelStyle: inputLabelStyle,
+                    hintStyle: inputLabelStyle,
                     labelText: 'Nome de quem receberá o link',
                     prefixIcon: Icon(Icons.forward_to_inbox_outlined),
                     isDense: true,
@@ -2495,20 +2796,29 @@ class _OnlineParticipantCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 96),
-              child: TextField(
-                controller: row.alternateRecipientPhone,
-                enabled: enabled,
-                maxLines: 1,
-                expands: false,
-                keyboardType: TextInputType.phone,
-                inputFormatters: const [PhoneNumberInputFormatter()],
-                decoration: const InputDecoration(
-                  labelText: 'WhatsApp do contato (opcional)',
-                  hintText: '(11) 99999-9999',
-                  helperText: 'DDD e número; para outro país, comece com +. Sem telefone, encaminhe manualmente.',
-                  prefixIcon: Icon(Icons.call_outlined),
+            TextField(
+              controller: row.alternateRecipientPhone,
+              scrollController: row.alternatePhoneScrollController,
+              enabled: enabled,
+              style: inputTextStyle,
+              cursorColor: colorScheme.primary,
+              maxLines: 1,
+              expands: false,
+              keyboardType: TextInputType.phone,
+              inputFormatters: const [PhoneNumberInputFormatter()],
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: colorScheme.surfaceContainerLow,
+                labelStyle: inputLabelStyle,
+                hintStyle: inputLabelStyle,
+                labelText: 'WhatsApp do contato (opcional)',
+                hintText: '(11) 99999-9999',
+                helperText: 'DDD e número; para outro país, comece com +. Sem telefone, encaminhe manualmente.',
+                prefixIcon: Icon(Icons.call_outlined),
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
                 ),
               ),
             ),

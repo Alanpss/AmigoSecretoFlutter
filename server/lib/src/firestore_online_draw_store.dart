@@ -19,16 +19,45 @@ class CloudRunMetadataAccessTokenProvider {
 
   final http.Client _client;
   final Uri _endpoint;
+  String? _cachedAccessToken;
+  DateTime? _accessTokenExpiresAt;
+  Future<String?>? _refreshInFlight;
 
-  Future<String?> call() async {
+  Future<String?> call() {
+    final now = DateTime.now().toUtc();
+    final cached = _cachedAccessToken;
+    final expiresAt = _accessTokenExpiresAt;
+    if (cached != null && expiresAt != null && now.isBefore(expiresAt)) {
+      return Future.value(cached);
+    }
+    final pending = _refreshInFlight;
+    if (pending != null) return pending;
+    final refresh = _fetchAndCache();
+    _refreshInFlight = refresh;
+    return refresh.whenComplete(() {
+      if (identical(_refreshInFlight, refresh)) _refreshInFlight = null;
+    });
+  }
+
+  Future<String?> _fetchAndCache() async {
     try {
       final response = await _client
           .get(_endpoint, headers: {'Metadata-Flavor': 'Google'})
           .timeout(const Duration(seconds: 3));
       if (response.statusCode != 200) return null;
       final body = jsonDecode(response.body);
-      final token = body is Map<String, dynamic> ? body['access_token'] : null;
-      return token is String && token.isNotEmpty ? token : null;
+      if (body is! Map<String, dynamic>) return null;
+      final token = body['access_token'];
+      if (token is! String || token.isEmpty) return null;
+      final expiryValue = body['expires_in'];
+      final expirySeconds = expiryValue is num
+          ? expiryValue.toInt()
+          : int.tryParse(expiryValue?.toString() ?? '') ?? 3600;
+      _cachedAccessToken = token;
+      _accessTokenExpiresAt = DateTime.now().toUtc().add(
+        Duration(seconds: (expirySeconds - 60).clamp(30, 3600).toInt()),
+      );
+      return token;
     } catch (_) {
       return null;
     }
@@ -37,7 +66,8 @@ class CloudRunMetadataAccessTokenProvider {
 
 /// Firestore REST adapter. Set [emulatorHost] for local Emulator Suite tests;
 /// production requests use the Cloud Run service identity token provider.
-class FirestoreOnlineDrawStore implements OnlineDrawStore {
+class FirestoreOnlineDrawStore
+    implements OnlineDrawStore, OnlineDrawAuditStore {
   FirestoreOnlineDrawStore({
     required this.projectId,
     required this.accessTokenProvider,
@@ -170,6 +200,64 @@ class FirestoreOnlineDrawStore implements OnlineDrawStore {
   Future<StoredDrawResult?> findResultByTokenHash(String tokenHash) async {
     final doc = await _get('$_root/results/${Uri.encodeComponent(tokenHash)}');
     if (doc == null) return null;
+    return _storedResult(doc);
+  }
+
+  @override
+  Future<OnlineDrawAuditSnapshot?> loadAuditSnapshot({
+    required String eventId,
+    required String ownerUid,
+  }) async {
+    final eventPath = '$_root/events/${Uri.encodeComponent(eventId)}';
+    final event = await _get(eventPath);
+    if (event == null || _fieldString(event, 'ownerUid') != ownerUid) {
+      return null;
+    }
+    final revision = int.tryParse(_fieldString(event, 'pairingRevision') ?? '');
+    final updateTime = event['updateTime'];
+    if (revision == null || updateTime is! String) {
+      throw const OnlineDrawConflictException();
+    }
+    final linkHashes = _fieldStringArray(event, 'linkHashes');
+    final lookups = await Future.wait(
+      linkHashes.map((hash) async {
+        try {
+          final document = await _get(
+            '$_root/results/${Uri.encodeComponent(hash)}',
+          );
+          if (document == null) {
+            return StoredAuditLinkLookup(tokenHash: hash, status: 'missing');
+          }
+          final result = _storedResult(document);
+          if (result == null) {
+            return StoredAuditLinkLookup(tokenHash: hash, status: 'unverified');
+          }
+          return StoredAuditLinkLookup(
+            tokenHash: hash,
+            status: 'found',
+            result: result,
+          );
+        } catch (_) {
+          return StoredAuditLinkLookup(tokenHash: hash, status: 'unverified');
+        }
+      }),
+    );
+    final current = await _get(eventPath);
+    if (current == null || _fieldString(current, 'ownerUid') != ownerUid) {
+      return null;
+    }
+    if (current['updateTime'] != updateTime ||
+        _fieldString(current, 'pairingRevision') != '$revision') {
+      throw const OnlineDrawConflictException();
+    }
+    return OnlineDrawAuditSnapshot(
+      pairingRevision: revision,
+      linkHashes: linkHashes,
+      lookups: lookups,
+    );
+  }
+
+  static StoredDrawResult? _storedResult(Map<String, dynamic> doc) {
     final fields = doc['fields'];
     if (fields is! Map<String, dynamic>) return null;
     final eventId = _fieldString(doc, 'eventId');
@@ -181,6 +269,7 @@ class FirestoreOnlineDrawStore implements OnlineDrawStore {
       pairingRevision: revision,
       participantId: _fieldString(doc, 'participantId') ?? '',
       participantName: _fieldString(doc, 'participantName') ?? '',
+      receiverId: _fieldString(doc, 'receiverId'),
       receiverName: _fieldString(doc, 'receiverName') ?? '',
     );
   }
@@ -276,8 +365,26 @@ class FirestoreOnlineDrawStore implements OnlineDrawStore {
     'pairingRevision': {'integerValue': '${result.pairingRevision}'},
     'participantId': _str(result.participantId),
     'participantName': _str(result.participantName),
+    if (result.receiverId != null) 'receiverId': _str(result.receiverId!),
     'receiverName': _str(result.receiverName),
   };
+
+  static Set<String> _fieldStringArray(
+    Map<String, dynamic> document,
+    String key,
+  ) {
+    final fields = document['fields'];
+    final value = fields is Map<String, dynamic> ? fields[key] : null;
+    final array = value is Map<String, dynamic> ? value['arrayValue'] : null;
+    final values = array is Map<String, dynamic> ? array['values'] : null;
+    return values is List
+        ? values
+              .whereType<Map<String, dynamic>>()
+              .map((item) => item['stringValue'])
+              .whereType<String>()
+              .toSet()
+        : <String>{};
+  }
 
   static Map<String, Object?> _str(String value) => {'stringValue': value};
 

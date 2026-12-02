@@ -593,3 +593,18 @@ Execute no Chrome com Auth/Firestore Emulator e dados fictícios. O código atua
 11. Confira na barra superior que nome, sessão e estado de salvamento ficam junto das ações de navegação/conta sem ocupar uma faixa no conteúdo. Provoque uma falha com dados fictícios ou indisponibilidade local controlada: a mensagem deve ocupar uma linha, **Ver detalhes do erro** deve abrir a orientação completa e fechar o diálogo/dispensar o aviso não deve alterar o rascunho.
 
 **Estado:** roteiro acrescentado em 2026-11-16. A validação de UI/UX desta fase ainda não foi executada; só a regressão do sorteio corrigido em staging foi confirmada pelo usuário.
+
+### Validação manual — Fase 10: relatório de auditoria online
+
+Executar primeiro com Auth/Firestore Emulator e dados fictícios. A Fase 10 foi autorizada em 2026-12-02; a validação pendente da Fase 9 continua separada. Não usar evento de produção no roteiro.
+
+1. Criar e sortear evento fictício com destinatários próprios, dois participantes que usam um responsável em comum, participantes inativos, grupos restritos e nomes duplicados entre um participante e um contato responsável.
+2. Entrar como proprietário e exportar o relatório após ler o aviso. Abrir o JSON e confirmar que participantes/contatos/grupos usam somente referências pseudônimas; conferir que nomes, telefones, URLs individuais, tokens, hashes e credenciais não aparecem. A origem pública pode aparecer apenas como domínio.
+3. Confirmar que os totais mostram um resultado/link por participante ativo; cada ativo aparece uma vez como destinatário; ninguém tira a si mesmo; pares de grupos restritos são identificados; inativos não têm link nem resultado.
+4. Conferir que os códigos dos destinatários próprios referenciam o próprio participante e os destinatários alternativos usam a referência de contato esperada; cada link é marcado válido no serviço.
+5. Revogar um link e exportar novamente: somente esse link deve aparecer revogado/ausente, sem resultado parcial declarado como aprovação completa. Simular API/Firestore temporariamente indisponível e confirmar estado “não verificado” ou erro recuperável, nunca “válido”.
+6. Mudar participantes ou grupos depois do sorteio e confirmar que o relatório identifica a revisão auditada e a alteração posterior; para um rascunho legado sem snapshot, a configuração deve ser identificada como reconstruída/não comprovada.
+7. Sem login, e como outro usuário, chamar a rota de auditoria: deve retornar 401 e 403 respectivamente. Confirmar que a resposta normal de criar links e a revelação individual mantêm seus contratos; nenhum par aparece na tela do organizador.
+8. Repetir com 200 participantes. Conferir que o JSON é baixado sem travar, e que nenhuma falha de leitura, link faltante ou duplicidade gera estado de aprovação.
+
+**Cobertura automatizada prevista:** serviço e endpoint audit, posse do evento, IDs novos e resultados legados com nome único/ambíguo, links válidos/revogados/ausentes, falha parcial, validação de grupos e 200 participantes. Ainda não executada.

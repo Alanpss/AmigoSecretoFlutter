@@ -1,16 +1,16 @@
 # Progresso
 
-**Última atualização:** 2026-11-16
-**Fase atual:** Fase 9 — Experiência online alinhada ao fluxo local **autorizada, em andamento**
+**Última atualização:** 2026-12-02
+**Fase atual:** Fase 10 — Relatório de auditoria do sorteio online **autorizada pelo usuário em 2026-12-02, em andamento**; os critérios manuais pendentes da Fase 9 continuam registrados e não foram considerados aceitos
 **Fase anterior:** Fase 7 — Cópia e gestão de eventos online **aceita pelo usuário em 2026-11-12; commit `b5b9b68`**
-**Implementação:** Fases 1–8 aceitas; usuário confirmou que o sorteio online corrigido passou no staging; melhorias da Fase 9 parcialmente implementadas, aguardando verificação
+**Implementação:** Fases 1–8 aceitas; Fase 9 parcialmente implementada e pendente de validação manual; Fase 10 autorizada explicitamente pelo usuário nesta continuação
 **Instalações realizadas:** Flutter 3.47.9 stable no escopo do usuário
 
 Este documento é a fonte de verdade para o **estado real do trabalho** e para o ponto exato de retomada. Em caso de divergência com outros documentos, vale o que está registrado aqui; o conflito deve ser resolvido antes de continuar.
 
 ## 1. Situação em uma frase
 
-As Fases 1 a 8 foram aceitas pelo usuário, com limitações de verificação registradas. Em 2026-11-16, o usuário confirmou no staging que a correção do sorteio passou; isso liberou o início da Fase 9, cuja implementação e validação ainda estão em andamento.
+As Fases 1 a 8 foram aceitas pelo usuário, com limitações registradas. A Fase 9 permanece parcialmente implementada e sem validação manual final. Em 2026-12-02, o usuário autorizou explicitamente a implementação do relatório de auditoria online da Fase 10; essa autorização não declara a Fase 9 aceita.
 
 ## 2. Situação por fase
 
@@ -26,6 +26,7 @@ As Fases 1 a 8 foram aceitas pelo usuário, com limitações de verificação re
 | 7 — Cópia e gestão de eventos online | Aceita pelo usuário em 2026-11-12 | Testes automatizados e validações manuais Chrome confirmadas pelo usuário, incluindo múltiplos eventos, cópias, saída, cancelamento e exclusão com invalidação de links | Nenhuma |
 | 8 — Ambiente Docker e automação de publicação | Aceita pelo usuário em 2026-11-16 | Compose/CI e deploy de staging passaram; usuário confirmou que o sorteio após a correção de telefone funcionou; seções 41–66 e 69 | Nenhuma; detalhes de experiência de tela foram transferidos à Fase 9 |
 | 9 — Experiência online alinhada ao fluxo local | Autorizada em 2026-11-16; em andamento | Visão geral, destinatário próprio por padrão, lista compacta, busca/filtros/ações em lote, seleção rápida de contato/grupo e revelação melhorada implementados; seção 69 | Validar no Chrome com dados fictícios, executar os testes da fase e fechar os critérios restantes |
+| 10 — Relatório de auditoria do sorteio online | Autorizada; implementação parcial | Endpoint autenticado, verificação Firestore, montagem/exportação JSON e aviso de sensibilidade implementados; validação pendente | Completar revisão técnica e executar critérios de `docs/TESTES.md`; manter a Fase 9 separada e não publicar sem autorização |
 
 ## 3. Ponto exato de retomada
 
@@ -872,3 +873,58 @@ O usuário relatou que o cabeçalho em cartão consumia espaço e que mensagens 
 **Diagnóstico e verificação:** no ambiente local, `docker compose ps` mostrou API, Emulator e Web saudáveis. `curl.exe http://127.0.0.1:8090/health` retornou `{"status":"ok"}`; a pré-verificação CORS para `POST` com origem `http://127.0.0.1:8081` retornou HTTP 204 e `access-control-allow-origin: *`. A falha do sorteio não foi reproduzida com uma requisição autenticada, portanto sua causa específica ainda não está confirmada. `dart format --output=none --set-exit-if-changed .` verificou 123 arquivos sem diferenças; `flutter analyze` passou sem issues; `docker compose build web` concluiu o build Flutter release em 78,2 s (avisos informativos de dry-run Wasm e tree-shaking). `docker compose up --detach --force-recreate --no-deps web` recriou somente o Web, preservando API e Emulator; o Web ficou `healthy` e respondeu HTTP 200. `git diff --check` passou com apenas avisos de normalização LF/CRLF. Nenhum teste automatizado, conferência visual no Chrome ou deploy foi feito.
 
 **Estado e próxima ação:** Fase 9 segue parcial. Atualizar `http://127.0.0.1:8081/` com `Ctrl+F5` e conferir o cabeçalho compacto e o erro recolhido. Repetir o sorteio com dados fictícios; se persistir a falha, registrar se está no endereço local ou no staging e consultar os detalhes do aviso antes de diagnosticar a API.
+
+## 75. Implementação parcial do relatório de auditoria online — 2026-12-02
+
+O usuário informou que pretende usar sorteios online em produção e quer gerar um arquivo para enviar à conversa, para conferirmos destinatários alternativos, cobertura de participantes, duplicatas, regras e funcionamento dos links.
+
+**Análise de escopo:** a Fase 9 ainda está em andamento e seu limite proíbe expor resultados ao organizador. A exportação de pares altera essa fronteira de privacidade e pertence à nova Fase 10. Depois que a proposta foi registrada, o usuário respondeu “pode implementar”; a autorização da Fase 10 foi registrada sem alterar o estado de aceite da Fase 9.
+
+**Escopo autorizado:** seção 16 de `docs/PLANO_IMPLEMENTACAO.md`. Relatório JSON versionado com pares/contatos codificados por referências pseudônimas, revisão, grupos/restrições e estado individual dos links. O arquivo exclui nomes reais, telefones, URLs bearer, tokens e credenciais; ainda contém os pares do sorteio e é sensível. Falha de rede deve aparecer como “não verificado”, separada de link inválido/revogado.
+
+**Implementado nesta etapa:**
+
+- Novo endpoint `POST /v1/events/{eventId}/audit`: exige autenticação, confirma propriedade/revisão e retorna apenas IDs de participante/destinatário e estados de link ao proprietário. Tokens são enviados no corpo da requisição para conferir hashes ativos; não são gravados nem devolvidos pela API.
+- Resultados novos guardam `receiverId`; para dados antigos sem esse campo, a reconciliação só acontece quando o nome identifica uma única pessoa no roster enviado.
+- O rascunho local mantém um snapshot dos participantes/grupos no instante do sorteio. Ele não é acrescentado ao backup local.
+- A ação autenticada **Exportar auditoria** valida pares, cobertura, destinatários, grupos, links e alcance da origem de hospedagem. Baixa JSON versão 1 com referências P/C/G, sem nomes, telefones, IDs internos, tokens, hashes ou URLs individuais. A origem pública é incluída como domínio. O diálogo alerta que o arquivo revela a estrutura dos pares e é sensível; quando há alterações posteriores, informa a revisão incluída antes da confirmação.
+- A interface organiza as ações de exportação/refazer abaixo do resumo de links para evitar apertos em telas estreitas. Links associados a participante ausente/inativo, destinatário inexistente, duplicidade ou associação divergente não podem resultar em aprovação.
+- ADR-008, arquitetura, requisitos, roteiro de validação, plano e README foram atualizados.
+
+**Verificação executada:** `dart format` nos arquivos Dart alterados concluiu sem erros; `git diff --check` passou (Git apenas avisou que normalizará LF/CRLF no Windows). Na primeira tentativa do usuário, o build API falhou porque `OnlineDrawAccessException` não estava declarada no serviço. A classe foi adicionada e a API agora converte esse caso em HTTP 403. Em seguida, `docker compose up --build --detach --force-recreate` compilou a API (`dart compile exe`) e a Web (`flutter build web --release`, 71,2 s) com sucesso; `docker compose ps` mostrou API, Web e Emulators `healthy`; `curl.exe` confirmou `http://127.0.0.1:8090/health` com `{"status":"ok"}` e a Web em `http://127.0.0.1:8081/` respondeu HTTP 200. Nenhum teste automatizado, `flutter analyze` ou validação manual da exportação foi executado; não declarar esses critérios aprovados.
+
+**Privacidade e limite da checagem:** a rota de auditoria expõe os pares apenas ao proprietário autenticado para gerar o arquivo explícito. O arquivo continua confidencial. O estado “link válido” significa que o token corresponde ao resultado atual no backend; o teste da hospedagem faz GET apenas à origem pública e não abre nem revela o resultado por cada link. Ainda falta validar o fluxo completo no Emulator/staging fictício e confirmar no navegador.
+
+**Estado e próxima ação:** Fase 10 permanece parcial até validação automatizada e roteiro manual da seção “Validação manual — Fase 10” em `docs/TESTES.md`. O ambiente local atualizado está ativo em `http://127.0.0.1:8081`; validar ali com evento fictício. A pendência de aceite da Fase 9 continua aberta e não foi alterada. Não houve deploy, acesso a sorteio de produção, envio de WhatsApp, commit ou push.
+
+## 76. Contraste explícito nos campos de participantes — 2026-12-02
+
+O usuário informou que a tela de participantes ainda aparece quebrada no Chrome. A captura local mostrou o conteúdo dos campos de nome e telefone em cinza claro, com rótulos quase invisíveis, embora o tema Flutter defina cores escuras para a decoração do campo.
+
+**Correção implementada:** nos quatro campos do cartão de participante (nome, telefone próprio e contato alternativo), o texto, cursor, rótulos, dicas e preenchimento agora declaram cores derivadas explicitamente do tema atual. Isso evita depender apenas dos estilos herdados para legibilidade em tema claro/escuro.
+
+**Verificação executada:** `dart format lib/features/online_draw/presentation/online_draw_page.dart` terminou sem alterações; `git diff --check` passou sem erros (avisos de normalização LF/CRLF). `flutter analyze` terminou com código 1 por dois avisos informativos preexistentes em `lib/features/online_draw/domain/online_draw_audit_report.dart` (linhas 120 e 265, regra `use_null_aware_elements`); não apontou issue no widget alterado. `docker compose build web` compilou a Web em 82,5 s; somente o contêiner Web foi recriado com `docker compose up --detach --force-recreate --no-deps web`, ficou `healthy` e `curl.exe` retornou HTTP 200. Nenhum teste automatizado foi executado.
+
+**Limite da validação manual:** o Chrome aberto em `http://127.0.0.1:8081/` confirmou visualmente o cinza antes da alteração. A automação não conseguiu focar os campos e digitou somente na barra de endereço; o endereço foi restaurado sem alterar participantes. Após o recarregamento, a lista de eventos apareceu vazia, então não foi possível confirmar o novo estilo nem a edição no cartão. Nenhum evento foi criado ou sorteado e nenhum dado de participante foi alterado.
+
+**Estado e próxima ação:** a correção local está compilada e disponível no Docker, mas a legibilidade e a edição ainda precisam de validação visual/interativa com um evento fictício aberto. Investigar separadamente por que a lista local apareceu vazia após recarregar. A Fase 9 e a Fase 10 permanecem parciais; não houve deploy, commit ou push.
+
+## 77. Rolagem dos campos no cartão de participante — 2026-12-02
+
+Após o usuário abrir um evento fictício no Chrome, a expansão do cartão ainda lançava `TypeError: true: type 'bool' is not a subtype of type 'double?'`. O Flutter restaurava a posição de rolagem interna do `TextField` a partir do `PageStorage`, que também armazena o booleano de expansão do cartão.
+
+**Correção implementada:** os quatro campos de texto de cada participante agora usam `ScrollController` próprio com `keepScrollOffset: false`. Os controladores são descartados junto com `_ParticipantInput`, impedindo que esses campos tentem ler do `PageStorage` o estado booleano da expansão. O cartão continua mantendo sua chave de expansão.
+
+**Verificação executada:** `dart format lib/features/online_draw/presentation/online_draw_page.dart` não precisou alterar o arquivo; `git diff --check -- lib/features/online_draw/presentation/online_draw_page.dart` passou, com apenas o aviso de normalização LF/CRLF. `flutter analyze` terminou com código 1 por dois avisos informativos preexistentes em `online_draw_audit_report.dart:120` e `:265` (`use_null_aware_elements`), sem issue no widget alterado. O build Web release pelo Docker concluiu em 89,2 s; o contêiner `web` ficou `healthy` e a página em `http://127.0.0.1:8081/` respondeu HTTP 200. No Chrome com evento fictício, digitar um nome de teste atualizou o título/resumo do cartão, e o erro específico de `bool`/`double` não reapareceu na expansão após a correção. Nenhum sorteio ou envio de WhatsApp foi realizado.
+
+**Limites da validação:** a captura do Chrome apresenta uma camada cinza sobre a área de edição, sem permitir avaliar a altura real nem o contraste que o usuário vê; a própria captura não é prova de que o campo esteja cinza na interface. Também foram observadas exceções Flutter genéricas/minificadas durante foco/animação, sem mensagem que permitisse determinar sua origem. A automação não confirmou que o valor fictício usado no teste ficou limpo no rascunho; revisar o primeiro participante do evento fictício antes de continuar a validação. Nenhum dado de outros participantes foi editado intencionalmente.
+
+**Estado e próxima ação:** o problema de restauração `bool`/`double` foi corrigido e a edição do nome foi observada no Chrome, mas a apresentação visual dos campos e as exceções genéricas ainda precisam de confirmação na janela normal do usuário. Fase 9 e Fase 10 permanecem parciais. `flutter analyze` mantém os dois avisos acima; nenhum teste automatizado foi executado. Não houve deploy, commit ou push.
+
+## 78. Pedido de publicação em produção — 2026-12-02
+
+O usuário autorizou o commit e solicitou publicar em produção para testar a aplicação Web.
+
+**Verificação do destino:** o repositório não contém `.firebaserc` nem workflow de produção; o único fluxo de deploy é `.github/workflows/deploy-staging.yml`, que publica no ambiente `staging`. A documentação identifica `amigo-secreto-oculto` como staging. `firebase projects:list --json` não pôde autenticar porque o Firebase CLI desta sessão não está conectado. Portanto, não foi possível identificar/configurar um destino completo de produção (Firebase Hosting, Cloud Run e Firestore) nem confirmar credenciais para publicação.
+
+**Estado:** a publicação em produção está autorizada, mas não foi executada; não substituir o ambiente de staging por produção. A Fase 9 e a Fase 10 continuam parciais, com as pendências de validação já descritas acima. O próximo passo é obter/confirmar o projeto Firebase e GCP de produção, configurar seu serviço Cloud Run e workflow/variáveis de deploy, e então publicar após a configuração estar pronta. Nenhum dado real foi acessado.

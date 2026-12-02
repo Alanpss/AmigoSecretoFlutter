@@ -71,6 +71,52 @@ class OnlineDrawApi {
       if (segments.length == 4 &&
           segments[0] == 'v1' &&
           segments[1] == 'events' &&
+          segments[3] == 'audit' &&
+          request.method == 'POST') {
+        final eventId = segments[2];
+        if (!_validId(eventId)) {
+          _send(request, HttpStatus.badRequest, {'error': 'invalid_event'});
+          return;
+        }
+        if (!await store.isEventOwnedBy(eventId: eventId, ownerUid: ownerUid)) {
+          _send(request, HttpStatus.forbidden, {'error': 'event_not_owned'});
+          return;
+        }
+        final body = await _readJson(request);
+        final revision = body['pairingRevision'];
+        if (revision is! int || revision < 1) {
+          _send(request, HttpStatus.badRequest, {'error': 'invalid_revision'});
+          return;
+        }
+        final audit = await service.auditDraw(
+          eventId: eventId,
+          ownerUid: ownerUid,
+          pairingRevision: revision,
+          participants: _auditParticipants(body['participants']),
+          links: _auditLinks(body['links']),
+        );
+        _send(request, HttpStatus.ok, {
+          'pairingRevision': audit.pairingRevision,
+          'serverLinkCount': audit.serverLinkCount,
+          'unmatchedServerLinkCount': audit.unmatchedServerLinkCount,
+          'assignments': [
+            for (final assignment in audit.assignments)
+              {
+                'participantId': assignment.participantId,
+                if (assignment.receiverId != null)
+                  'receiverId': assignment.receiverId,
+              },
+          ],
+          'links': [
+            for (final link in audit.links)
+              {'participantId': link.participantId, 'status': link.status},
+          ],
+        });
+        return;
+      }
+      if (segments.length == 4 &&
+          segments[0] == 'v1' &&
+          segments[1] == 'events' &&
           segments[3] == 'draw' &&
           request.method == 'POST') {
         final eventId = segments[2];
@@ -172,6 +218,8 @@ class OnlineDrawApi {
       });
     } on OnlineDrawConflictException {
       _send(request, HttpStatus.conflict, {'error': 'draw_revision_conflict'});
+    } on OnlineDrawAccessException {
+      _send(request, HttpStatus.forbidden, {'error': 'event_not_owned'});
     } catch (_) {
       // Never return exception text: it can contain personal data or tokens.
       _send(request, HttpStatus.internalServerError, {
@@ -225,6 +273,44 @@ class OnlineDrawApi {
         else
           throw const FormatException(),
     ];
+  }
+
+  static List<OnlineAuditParticipant> _auditParticipants(Object? value) {
+    if (value is! List || value.isEmpty || value.length > 200) {
+      throw const FormatException();
+    }
+    final participants = <OnlineAuditParticipant>[];
+    for (final item in value) {
+      if (item is! Map<String, dynamic>) throw const FormatException();
+      participants.add(
+        OnlineAuditParticipant(
+          id: _string(item, 'id'),
+          name: _name(item, 'name'),
+        ),
+      );
+    }
+    final ids = participants.map((value) => value.id).toSet();
+    if (ids.length != participants.length) throw const FormatException();
+    return participants;
+  }
+
+  static List<OnlineAuditLink> _auditLinks(Object? value) {
+    if (value is! List || value.length > 200) throw const FormatException();
+    final links = <OnlineAuditLink>[];
+    for (final item in value) {
+      if (item is! Map<String, dynamic>) throw const FormatException();
+      final token = _string(item, 'token');
+      if (token.length < 32 || token.length > 256) {
+        throw const FormatException();
+      }
+      links.add(
+        OnlineAuditLink(
+          participantId: _string(item, 'participantId'),
+          token: token,
+        ),
+      );
+    }
+    return links;
   }
 
   static String _name(Map<String, dynamic> map, String key) {

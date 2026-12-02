@@ -150,7 +150,7 @@ Convenções: **DEVE** é obrigatório; **NÃO DEVE** é proibido; **PODE** é o
 - **RF-ONL-01:** evento local e evento online DEVEM permanecer modos explícitos e separados; eventos locais existentes não serão migrados automaticamente.
 - **RF-ONL-02:** o sorteio online DEVE ser calculado e persistido no serviço Dart usando o mesmo motor puro do app.
 - **RF-ONL-03:** endpoints do organizador DEVEM exigir Firebase Authentication Google e validar que a conta é dona do evento.
-- **RF-ONL-04:** nenhuma resposta/tela da área do organizador pode conter o nome ou ID de quem cada participante tirou.
+- **RF-ONL-04:** as respostas e telas normais da área do organizador não podem conter o nome ou ID de quem cada participante tirou. Na ação explícita de auditoria (RF-ONL-21 a RF-ONL-25), o endpoint autenticado pode devolver IDs internos somente ao proprietário para montar o arquivo; a tela não exibe pares e o JSON usa referências pseudônimas.
 - **RF-ONL-05:** cada link bearer DEVE revelar somente um resultado, admitir reabertura e poder ser revogado; tokens inválidos/revogados não revelam dados.
 - **RF-ONL-06:** Firestore não pode ser acessado diretamente pelo cliente; somente o serviço autorizado acessa os dados privados.
 - **RF-ONL-07:** mensagens de prévia, logs, analytics e cabeçalho Referer não podem conter tokens ou resultados.
@@ -167,6 +167,11 @@ Convenções: **DEVE** é obrigatório; **NÃO DEVE** é proibido; **PODE** é o
 - **RF-ONL-18:** a página de revelação DEVE distinguir carregamento, resultado válido, link inválido/revogado e falha temporária; falha temporária deve oferecer nova tentativa e nenhum estado pode mostrar resultado parcial.
 - **RF-ONL-19:** campos de nome e telefone do formulário online DEVEM permanecer legíveis e editáveis sem perder o foco durante o salvamento automático. Telefones brasileiros devem receber máscara `(DD) 99999-9999` (celular) ou `(DD) 9999-9999` (fixo); números internacionais com `+` continuam aceitos e todos são normalizados para E.164 antes do envio ou da cópia para evento local.
 - **RF-ONL-20:** o cabeçalho do evento online DEVE manter nome, sessão e estado de salvamento em uma faixa compacta junto à navegação e às ações da conta. Erros DEVEM ocupar no máximo uma linha na tela, com detalhes completos acessíveis sob demanda.
+- **RF-ONL-21:** o organizador autenticado e proprietário do evento DEVE poder solicitar um relatório JSON de auditoria somente para um sorteio existente. A resposta da API deve exigir autenticação e posse do evento.
+- **RF-ONL-22:** o relatório DEVE permitir conferir revisão, todos os participantes e estado ativo, destinatário próprio/alternativo, cobertura de resultados e links, unicidade de participantes sorteados, autoatribuições e violações de grupos restritos.
+- **RF-ONL-23:** o relatório DEVE usar referências pseudônimas estáveis dentro do arquivo. Não deve conter nomes reais, telefones, IDs de conta, tokens, hashes de token ou URLs individuais bearer. Pode incluir somente a origem pública (domínio) para identificar a hospedagem verificada.
+- **RF-ONL-24:** a verificação do link DEVE distinguir válido, revogado/ausente e não verificado por falha temporária. Uma verificação parcial ou falha de rede não pode resultar em aprovação completa.
+- **RF-ONL-25:** o relatório DEVE identificar se a configuração auditada foi capturada no sorteio ou reconstruída de um rascunho legado, e indicar quando os dados atuais mudaram após o sorteio. O arquivo contém os pares pseudonimizados e a UI deve advertir que é sensível antes do download.
 
 ## 3. Regras de negócio detalhadas
 
